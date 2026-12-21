@@ -13,6 +13,7 @@ import { forecastMark } from './lib/forecast.js';
 import { LEVELS, inForceNow } from './lib/notices.js';
 import { formatArgentineTime } from './lib/format.js';
 import { RAIN_CLASSES, rainClass } from './lib/rain.js';
+import { settlementCentre, settlementOutlines } from './lib/renabap.js';
 import { IGN_MAX_FEATURES, IGN_OWS, ignFeaturesUrl, parseFacilities, parseTowns } from './lib/ign.js';
 
 const L = window.L;
@@ -74,6 +75,11 @@ export function createStationMap(element, { onSelect }) {
   // off and load nothing until switched on.
   map.createPane('reference').style.zIndex = 395;
   createIgnLayers(map, addOverlay);
+
+  // Renabap's Settlements, from a file prepared once; off by default.
+  map.createPane('settlements').style.zIndex = 385;
+  const settlements = createSettlementLayer(map);
+  addOverlay(settlements.layer, 'Barrios populares (Renabap 2023)', { on: false, legend: settlements.key });
 
   // SMN Warnings and Short-term notices.
   const noticeLayer = L.layerGroup();
@@ -677,4 +683,91 @@ function ignFeatureLayer(map, id, layerName, parse, drawItem, setState) {
     setState(id, undefined);
   });
   return group;
+}
+
+// Settlements from Renabap's public 2023 register, prepared once into
+// layers/renabap-2023.json (scripts/prepare-renabap.js). The file is read the
+// first time the layer is switched on. Zoomed out each Settlement is a dot;
+// from zoom 13 its outline. No flood rating is shown (ADR 0006).
+const SETTLEMENTS_FILE = 'layers/renabap-2023.json';
+const SETTLEMENT_OUTLINE_ZOOM = 13;
+const SETTLEMENT_STYLE = { color: '#4a2c0f', weight: 2, fillColor: '#c8945a', fillOpacity: 0.45 };
+const SETTLEMENT_CREDIT =
+  'Barrios populares: <a href="https://datos.gob.ar/dataset/habitat-registro-nacional-barrios-populares">Renabap</a> (registro 2023)';
+
+function createSettlementLayer(map) {
+  const renderer = L.canvas({ pane: 'settlements', padding: 0.5 });
+  const layer = L.layerGroup();
+  layer.getAttribution = () => SETTLEMENT_CREDIT;
+  const dots = L.layerGroup();
+  const outlines = L.layerGroup();
+  let status = 'idle'; // idle | loading | ready | error
+  let date = null;
+
+  function popup(item) {
+    const [, name, locality, department, province] = item;
+    const place = [locality, department !== locality ? department : null, province].filter(Boolean).join(', ');
+    return (
+      `<div class="popup"><strong class="popup-name">${escapeHtml(name)}</strong>` +
+      `<span>${escapeHtml(place)}</span>` +
+      '<span class="popup-source">Barrio popular del Renabap, registro 2023</span></div>'
+    );
+  }
+
+  async function load() {
+    status = 'loading';
+    drawKey();
+    try {
+      const response = await fetch(SETTLEMENTS_FILE);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      date = data.date;
+      for (const item of data.items) {
+        L.circleMarker(settlementCentre(item), { ...SETTLEMENT_STYLE, renderer, radius: 4, weight: 1.5, fillOpacity: 0.9 })
+          .bindPopup(() => popup(item), { maxWidth: 260 })
+          .addTo(dots);
+        L.polygon(settlementOutlines(item), { ...SETTLEMENT_STYLE, renderer })
+          .bindPopup(() => popup(item), { maxWidth: 260 })
+          .addTo(outlines);
+      }
+      status = 'ready';
+      showForZoom();
+    } catch {
+      status = 'error';
+    }
+    drawKey();
+  }
+
+  function showForZoom() {
+    if (status !== 'ready' || !map.hasLayer(layer)) return;
+    const close = map.getZoom() >= SETTLEMENT_OUTLINE_ZOOM;
+    layer.removeLayer(close ? dots : outlines);
+    layer.addLayer(close ? outlines : dots);
+  }
+
+  layer.on('add', () => {
+    if (status === 'idle' || status === 'error') load();
+    else showForZoom();
+    map.on('zoomend', showForZoom);
+  });
+  layer.on('remove', () => map.off('zoomend', showForZoom));
+
+  const key = L.control({ position: 'bottomleft' });
+  let box;
+  key.onAdd = () => {
+    box = L.DomUtil.create('div', 'map-legend settlement-key');
+    drawKey();
+    return box;
+  };
+  function drawKey() {
+    if (!box) return;
+    const note =
+      status === 'loading' ? 'Cargando…' : status === 'error' ? 'No se pudo cargar. Se vuelve a intentar al encender la capa.' : '';
+    box.innerHTML =
+      '<span class="legend-row"><span class="key-settlement"></span>' +
+      `Barrio popular · Renabap, registro ${date ? date.slice(0, 4) : '2023'}</span>` +
+      (note ? `<span class="ign-state">${note}</span>` : '');
+  }
+
+  return { layer, key };
 }
