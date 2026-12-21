@@ -15,10 +15,14 @@ import { mergeSnapshot } from './merge.js';
 import { FORECAST_URL, parseForecasts } from './ina-forecast.js';
 import { SMN_FEEDS, parseRss, parseCap, selectNotices } from './smn.js';
 import { CONAE_CAPABILITIES, parseFloodDays } from './conae.js';
+import { footprintsUrl, parsePass, passDates } from './gfm.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 // Readings are asked for this far back; a Station with nothing newer has no data.
 const READINGS_WINDOW_DAYS = 8;
+// Sentinel-1 passes over each place every few days; this many days back
+// always holds some.
+const RADAR_DAYS = 12;
 
 export async function fetchJson(url, options) {
   return JSON.parse(await fetchText(url, { accept: 'application/json', ...options }));
@@ -77,9 +81,18 @@ async function collectConae() {
   return { floodDays };
 }
 
+// Days on which Sentinel-1 passed over the Corridor, most recent first. One
+// unreadable day fails the source, so a pass is never dropped silently.
+async function collectGfm(now) {
+  const days = passDates(now, RADAR_DAYS);
+  const answers = await Promise.all(days.map((date) => fetchJson(footprintsUrl(date), { timeoutMs: 30_000 })));
+  return { radarPasses: answers.map((json, i) => parsePass(json, days[i])).filter(Boolean) };
+}
+
 // Each source's collector. A failure in one never stops the others.
 const COLLECTORS = {
   conae: collectConae,
+  gfm: collectGfm,
   ina: collectIna,
   inaForecast: collectInaForecasts,
   smn: collectSmn,

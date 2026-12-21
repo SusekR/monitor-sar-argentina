@@ -1141,6 +1141,19 @@ body[data-view='map'] .list-panel {
   border: 1px solid #444;
 }
 
+.key-outline {
+  background: transparent;
+  border: 2px dashed #5c1030;
+}
+
+.radar-zoom {
+  color: #5c1030;
+}
+
+.radar-about-key {
+  display: none;
+}
+
 .flood-fine {
   display: block;
   margin-top: 0.2rem;
@@ -1183,11 +1196,20 @@ body[data-view='map'] .list-panel {
   }
 
   .flood-date::before {
-    content: 'Agua CONAE ';
+    content: attr(data-short) ' ';
     font-weight: 600;
   }
 
   .flood-note {
     font-size: 0.7rem;
+  }
+
+  /* The radar note moves into its key, so two panels still leave room. */
+  .radar-about {
+    display: none;
+  }
+
+  .radar-about-key {
+    display: block;
   }
 }

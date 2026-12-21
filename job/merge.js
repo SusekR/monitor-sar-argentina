@@ -12,6 +12,7 @@ export const SOURCES = {
   inaForecast: { name: 'Pronósticos de INA', keys: ['forecasts'], empty: () => ({}) },
   smn: { name: 'SMN', keys: ['notices'], empty: () => [] },
   conae: { name: 'CONAE', keys: ['floodDays'], empty: () => [] },
+  gfm: { name: 'Copernicus GFM', keys: ['radarPasses'], empty: () => [] },
 };
 
 export function mergeSnapshot({ previous, results, collectedAt }) {
