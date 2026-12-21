@@ -37,3 +37,16 @@ export function formatArgentineTime(iso) {
   );
   return `${parts.day}/${parts.month} ${parts.hour}:${parts.minute}`;
 }
+
+// Trend beside a Reading: an arrow and the change over 24 hours.
+export function formatTrend(trend) {
+  if (!trend) return null;
+  const size = metres.format(Math.abs(trend.change));
+  if (trend.direction === 'rising') {
+    return { arrow: '↑', text: `+${size} m en 24 h`, spoken: `subió ${size} m en 24 horas` };
+  }
+  if (trend.direction === 'falling') {
+    return { arrow: '↓', text: `−${size} m en 24 h`, spoken: `bajó ${size} m en 24 horas` };
+  }
+  return { arrow: '→', text: 'sin cambio en 24 h', spoken: 'sin cambio en 24 horas' };
+}

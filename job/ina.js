@@ -27,16 +27,40 @@ export function seriesIndex(series) {
   return index;
 }
 
-export function buildStations({ estaciones, series, observaciones }) {
+const HOUR = 60 * 60 * 1000;
+export const HISTORY_DAYS = 7;
+
+// Readings are kept to the millimetre, at most one per hour (the last one of
+// each hour), for the last HISTORY_DAYS days before `now`.
+function history(readings, now) {
+  const since = now - HISTORY_DAYS * 24 * HOUR;
+  const lastOfHour = new Map();
+  for (const reading of readings) {
+    const at = Date.parse(reading.observedAt);
+    if (at < since) continue;
+    const hour = Math.floor(at / HOUR);
+    const kept = lastOfHour.get(hour);
+    if (!kept || reading.observedAt > kept.observedAt) lastOfHour.set(hour, reading);
+  }
+  return [...lastOfHour.values()]
+    .sort((a, b) => (a.observedAt < b.observedAt ? -1 : 1))
+    .map((r) => [r.observedAt, Math.round(r.height * 1000) / 1000]);
+}
+
+export function buildStations({ estaciones, series, observaciones, now = Date.now() }) {
   const stationOfSeries = seriesIndex(series);
   const latest = new Map();
+  const all = new Map();
   for (const obs of observaciones) {
     const stationId = stationOfSeries.get(obs.series_id);
     const height = numberOrNull(obs.valor);
     if (stationId === undefined || height === null) continue;
     const observedAt = new Date(obs.timestart).toISOString();
+    const reading = { height, observedAt };
+    if (!all.has(stationId)) all.set(stationId, []);
+    all.get(stationId).push(reading);
     const current = latest.get(stationId);
-    if (!current || observedAt > current.observedAt) latest.set(stationId, { height, observedAt });
+    if (!current || observedAt > current.observedAt) latest.set(stationId, reading);
   }
 
   return estaciones.map((e) => ({
@@ -50,5 +74,6 @@ export function buildStations({ estaciones, series, observaciones }) {
     alertLevel: numberOrNull(e.nivel_alerta),
     evacuationLevel: numberOrNull(e.nivel_evacuacion),
     reading: latest.get(e.id) ?? null,
+    readings: history(all.get(e.id) ?? [], now),
   }));
 }

@@ -53,3 +53,37 @@ test('a Station without levels keeps null levels', () => {
   assert.equal(withoutLevels.length, 85 - 74);
   for (const s of withoutLevels) assert.equal(s.evacuationLevel, null);
 });
+
+const NOW = Date.parse('2026-12-21T22:00:00.000Z');
+const withHistory = buildStations({ estaciones, series, observaciones, now: NOW });
+const historyOf = (id) => withHistory.find((s) => s.id === id).readings;
+
+test('a Station carries its Readings of the last 7 days, oldest first', () => {
+  assert.deepEqual(historyOf(8), [
+    ['2026-12-19T03:00:00.000Z', 2.2],
+    ['2026-12-20T03:00:00.000Z', 4],
+    ['2026-12-21T03:00:00.000Z', 3.3],
+  ]);
+});
+
+test('a Station read every few minutes keeps one Reading per hour, the last of each hour', () => {
+  const readings = historyOf(52);
+  const hours = readings.map(([at]) => at.slice(0, 13));
+  assert.equal(new Set(hours).size, readings.length);
+  assert.ok(readings.length >= 60 && readings.length <= 72, `${readings.length} Readings`);
+  assert.deepEqual(readings.at(-1), ['2026-12-21T21:29:00.000Z', 1.056]);
+});
+
+test('Readings older than 7 days are left out', () => {
+  const later = buildStations({
+    estaciones,
+    series,
+    observaciones,
+    now: Date.parse('2026-12-27T12:00:00.000Z'),
+  });
+  assert.deepEqual(later.find((s) => s.id === 8).readings, [['2026-12-21T03:00:00.000Z', 3.3]]);
+});
+
+test('a Station with no Readings has an empty history', () => {
+  assert.deepEqual(historyOf(56), []);
+});

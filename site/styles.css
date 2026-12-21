@@ -538,3 +538,33 @@ body[data-view='map'] .list-panel {
 .source-failures p + p {
   margin-top: 0.3rem;
 }
+
+/* Trend: an arrow and the change over 24 hours, beside the status. */
+
+.trend {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.trend-arrow {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.trend-rising {
+  color: #8a0b0b;
+}
+
+.trend-falling {
+  color: #0b4f8a;
+}
+
+.trend-steady {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
