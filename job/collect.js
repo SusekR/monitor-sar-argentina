@@ -44,7 +44,7 @@ async function collectIna(now) {
   const observaciones = await fetchJson(
     inaUrls.observaciones(seriesIds, new Date(now - READINGS_WINDOW_DAYS * DAY), new Date(now + DAY)),
   );
-  const stations = buildStations({ estaciones, series, observaciones });
+  const stations = buildStations({ estaciones, series, observaciones, now });
   if (!stations.some((s) => s.reading)) throw new Error('INA no devolvió ninguna lectura');
   return { stations };
 }

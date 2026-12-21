@@ -1,6 +1,7 @@
 import { stationStatus, statusLabel, hasLevels } from './lib/status.js';
 import { rankStations } from './lib/ranking.js';
 import { formatMetres, formatDataAge, formatArgentineTime } from './lib/format.js';
+import { trendHtml } from './lib/trend-html.js';
 import { statusIcon, clockIcon } from './lib/icons.js';
 import { isReadingOld, isSnapshotOld, dataAgeMs, snapshotAgeMs } from './lib/age.js';
 import { riverName, provinceName } from './lib/names.js';
@@ -131,6 +132,7 @@ function renderStation(station, now) {
           ${
             reading
               ? `<strong class="height">${formatMetres(reading.height)}</strong>
+                 ${trendHtml(station)}
                  ${old ? `<span class="old-tag">${clockIcon} Dato viejo</span>` : ''}
                  <span class="age" title="Observado el ${formatArgentineTime(reading.observedAt)}">${age}</span>`
               : '<strong class="height">—</strong><span class="age">sin lectura reciente</span>'

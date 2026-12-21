@@ -7,6 +7,7 @@ import { statusIcon, clockIcon } from './lib/icons.js';
 import { isReadingOld, dataAgeMs } from './lib/age.js';
 import { formatMetres, formatDataAge } from './lib/format.js';
 import { escapeHtml } from './lib/html.js';
+import { trendHtml } from './lib/trend-html.js';
 
 const L = window.L;
 
@@ -96,6 +97,7 @@ function popupHtml(station, now) {
           ? `<span class="popup-reading">${formatMetres(reading.height)} · ${formatDataAge(dataAgeMs(reading, now))}</span>`
           : '<span class="popup-reading">Sin lectura reciente</span>'
       }
+      ${trendHtml(station)}
       ${isReadingOld(reading, now) ? `<span class="old-tag">${clockIcon} Dato viejo</span>` : ''}
     </div>`;
 }
