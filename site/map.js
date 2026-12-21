@@ -54,6 +54,11 @@ export function createStationMap(element, { onSelect }) {
   const flood = createFloodLayer(map);
   addOverlay(flood.layer, 'Agua en superficie (CONAE)', { legend: flood.panel });
 
+  // Copernicus GFM's Sentinel-1 radar Flood extent, off by default: sharper
+  // and sees through cloud, but the satellite passes only every few days.
+  const radar = createRadarLayer(map);
+  addOverlay(radar.layer, 'Agua en superficie (radar Sentinel-1)', { on: false, legend: radar.panel });
+
   // SMN Warnings and Short-term notices.
   const noticeLayer = L.layerGroup();
   addOverlay(noticeLayer, 'Alertas y avisos del SMN', { legend: noticeLegend() });
@@ -136,6 +141,7 @@ export function createStationMap(element, { onSelect }) {
     update,
     select,
     setFloodDays: flood.setDays,
+    setRadarPasses: radar.setPasses,
     drawNotices,
     focusNotice,
     addOverlay,
@@ -285,7 +291,7 @@ function createFloodLayer(map) {
       <strong>Agua en superficie (CONAE)</strong>
       <div class="flood-step">
         <button type="button" data-step="1" ${index >= days.length - 1 ? 'disabled' : ''} aria-label="Día anterior">◀</button>
-        <span class="flood-date" aria-live="polite">${dayText(day)}${index === 0 ? ' · el más reciente' : ''}</span>
+        <span class="flood-date" data-short="Agua CONAE" aria-live="polite">${dayText(day)}${index === 0 ? ' · el más reciente' : ''}</span>
         <button type="button" data-step="-1" ${index === 0 ? 'disabled' : ''} aria-label="Día siguiente">▶</button>
       </div>
       <p class="flood-note">Imagen satelital de un día pasado, no en vivo. No muestra profundidad.</p>
@@ -308,6 +314,114 @@ function createFloodLayer(map) {
       index = Math.max(0, days.findIndex((d) => d.date === current));
       layer.setParams({ layers: days[index].layer });
       draw();
+    },
+  };
+}
+
+// Copernicus GFM Flood extent from Sentinel-1 radar: one map per day on which
+// the satellite passed over the Corridor, most recent first. Each pass covers
+// only a strip, outlined on the map, and the service draws nothing when the
+// map is zoomed out past about 1:8 000 000.
+const GFM_WMS = 'https://geoserver.gfm.eodc.eu/geoserver/gfm/wms';
+const GFM_CREDIT =
+  'Agua por radar: <a href="https://global-flood.emergency.copernicus.eu/">Copernicus Emergency Management Service (GFM)</a>';
+const RADAR_MIN_ZOOM = 7;
+const RADAR_FLOOD_COLOUR = '#e84c78';
+const RADAR_ABOUT =
+  'Pasada del satélite, no en vivo. Ve a través de las nubes, pero solo dentro del recuadro y cada pocos días.';
+
+function createRadarLayer(map) {
+  let passes = [];
+  let index = 0;
+
+  const water = L.tileLayer.wms(GFM_WMS, {
+    layers: 'observed_flood_extent',
+    format: 'image/png',
+    transparent: true,
+    version: '1.1.1',
+    tileSize: 512,
+    minZoom: RADAR_MIN_ZOOM,
+    opacity: 0.85,
+    attribution: GFM_CREDIT,
+  });
+  const outlines = L.layerGroup();
+  const layer = L.layerGroup([water, outlines]);
+
+  function drawOutlines() {
+    outlines.clearLayers();
+    for (const ring of passes[index]?.footprints ?? []) {
+      L.polygon(ring, {
+        pane: 'notices',
+        interactive: false,
+        color: '#5c1030',
+        weight: 2,
+        dashArray: '6 4',
+        fill: false,
+      }).addTo(outlines);
+    }
+  }
+
+  function show() {
+    const pass = passes[index];
+    if (pass) water.setParams({ time: pass.date });
+    drawOutlines();
+    draw();
+  }
+
+  const panel = L.control({ position: 'bottomleft' });
+  let box;
+  panel.onAdd = () => {
+    box = L.DomUtil.create('div', 'map-legend flood-panel radar-panel');
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
+    box.addEventListener('click', (event) => {
+      const step = event.target.closest('[data-step]')?.dataset.step;
+      if (!step) return;
+      index = Math.min(passes.length - 1, Math.max(0, index + Number(step)));
+      show();
+    });
+    draw();
+    return box;
+  };
+  map.on('zoomend', () => draw());
+
+  function draw() {
+    if (!box) return;
+    const pass = passes[index];
+    const zoomHint =
+      pass && map.getZoom() < RADAR_MIN_ZOOM
+        ? '<p class="flood-note radar-zoom">Acercá el mapa para ver el agua.</p>'
+        : '';
+    box.innerHTML = `
+      <strong>Agua en superficie (radar Sentinel-1)</strong>
+      ${
+        pass
+          ? `<div class="flood-step">
+        <button type="button" data-step="1" ${index >= passes.length - 1 ? 'disabled' : ''} aria-label="Pasada anterior">◀</button>
+        <span class="flood-date" data-short="Radar" aria-live="polite">${formatArgentineTime(pass.sensedFrom ?? `${pass.date}T12:00:00Z`)}${index === 0 ? ' · la más reciente' : ''}</span>
+        <button type="button" data-step="-1" ${index === 0 ? 'disabled' : ''} aria-label="Pasada siguiente">▶</button>
+      </div>`
+          : '<p class="flood-note">El satélite no pasó sobre el corredor en los últimos 12 días.</p>'
+      }
+      ${zoomHint}
+      <p class="flood-note radar-about">${RADAR_ABOUT}</p>
+      <details class="flood-key">
+        <summary>Referencias</summary>
+        <span class="flood-fine radar-about-key">${RADAR_ABOUT}</span>
+        <span class="legend-row"><span class="key-swatch" style="background:${RADAR_FLOOD_COLOUR}"></span>Agua fuera de lo habitual (inundación)</span>
+        <span class="legend-row"><span class="key-swatch key-outline"></span>Área que vio el satélite en esa pasada</span>
+        <span class="flood-fine">Cada píxel mide 20 m. Fuente: Copernicus GFM.</span>
+      </details>`;
+  }
+
+  return {
+    layer,
+    panel,
+    setPasses(list) {
+      const current = passes[index]?.date;
+      passes = list ?? [];
+      index = Math.max(0, passes.findIndex((p) => p.date === current));
+      show();
     },
   };
 }
