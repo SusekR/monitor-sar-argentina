@@ -13,6 +13,7 @@ export const SOURCES = {
   smn: { name: 'SMN', keys: ['notices'], empty: () => [] },
   conae: { name: 'CONAE', keys: ['floodDays'], empty: () => [] },
   gfm: { name: 'Copernicus GFM', keys: ['radarPasses'], empty: () => [] },
+  openMeteo: { name: 'Pronóstico de lluvia (Open-Meteo)', keys: ['rain'], empty: () => null },
 };
 
 export function mergeSnapshot({ previous, results, collectedAt }) {

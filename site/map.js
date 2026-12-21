@@ -12,6 +12,7 @@ import { forecastMarkHtml } from './lib/forecast-html.js';
 import { forecastMark } from './lib/forecast.js';
 import { LEVELS, inForceNow } from './lib/notices.js';
 import { formatArgentineTime } from './lib/format.js';
+import { RAIN_CLASSES, rainClass } from './lib/rain.js';
 
 const L = window.L;
 
@@ -22,6 +23,9 @@ const OSM_CREDIT =
 export function createStationMap(element, { onSelect }) {
   const map = L.map(element, { zoomControl: true, attributionControl: true });
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+  // The credits line wraps on a phone; the panels on the left sit above it.
+  const credits = map.attributionControl.getContainer();
+  new ResizeObserver(() => element.style.setProperty('--credits-height', `${credits.offsetHeight}px`)).observe(credits);
   // A map created while hidden (the phone's list view) has no size, so it is
   // framed on the Corridor the first time it is shown.
   map.setView([-30, -58], 5);
@@ -58,6 +62,12 @@ export function createStationMap(element, { onSelect }) {
   // and sees through cloud, but the satellite passes only every few days.
   const radar = createRadarLayer(map);
   addOverlay(radar.layer, 'Agua en superficie (radar Sentinel-1)', { on: false, legend: radar.panel });
+
+  // Rain forecast from a model, off by default (ADR 0007). Under the SMN
+  // areas so their outlines stay readable.
+  map.createPane('rain').style.zIndex = 380;
+  const rain = createRainLayer(map);
+  addOverlay(rain.layer, 'Lluvia pronosticada (modelo)', { on: false, legend: rain.panel });
 
   // SMN Warnings and Short-term notices.
   const noticeLayer = L.layerGroup();
@@ -142,6 +152,7 @@ export function createStationMap(element, { onSelect }) {
     select,
     setFloodDays: flood.setDays,
     setRadarPasses: radar.setPasses,
+    setRain: rain.setRain,
     drawNotices,
     focusNotice,
     addOverlay,
@@ -424,4 +435,91 @@ function createRadarLayer(map) {
       show();
     },
   };
+}
+
+// Rain forecast: one shaded cell per grid point, with buttons for the next
+// 24, 48 or 72 hours. A model forecast, labelled as such, never as SMN's.
+const RAIN_PERIODS = [24, 48, 72];
+const OPEN_METEO_CREDIT = 'Lluvia: <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF IFS)';
+
+function createRainLayer(map) {
+  let rain = null;
+  let period = 0; // index into RAIN_PERIODS
+  const layer = L.layerGroup([], { attribution: OPEN_METEO_CREDIT });
+  layer.getAttribution = () => OPEN_METEO_CREDIT;
+
+  function drawCells() {
+    layer.clearLayers();
+    if (!rain) return;
+    const half = rain.step / 2;
+    const hours = RAIN_PERIODS[period];
+    for (const point of rain.points) {
+      const [lat, lon] = point;
+      const mm = point[2 + period];
+      const shade = rainClass(mm);
+      if (!shade) continue;
+      L.rectangle(
+        [
+          [lat - half, lon - half],
+          [lat + half, lon + half],
+        ],
+        { pane: 'rain', stroke: false, fillColor: shade.colour, fillOpacity: 0.6 },
+      )
+        .bindTooltip(`${formatMillimetres(mm)} en ${hours} h (modelo)`, { sticky: true })
+        .addTo(layer);
+    }
+  }
+
+  const panel = L.control({ position: 'bottomleft' });
+  let box;
+  panel.onAdd = () => {
+    box = L.DomUtil.create('div', 'map-legend flood-panel rain-panel');
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
+    box.addEventListener('click', (event) => {
+      const chosen = event.target.closest('[data-period]')?.dataset.period;
+      if (chosen === undefined) return;
+      period = Number(chosen);
+      drawCells();
+      draw();
+    });
+    draw();
+    return box;
+  };
+
+  function draw() {
+    if (!box) return;
+    if (!rain) {
+      box.innerHTML = '<strong>Lluvia pronosticada (modelo)</strong><p class="flood-note">Sin pronóstico de lluvia por ahora.</p>';
+      return;
+    }
+    const run = rain.runAt ? `, corrida del ${formatArgentineTime(rain.runAt)}` : '';
+    box.innerHTML = `
+      <strong>Lluvia pronosticada (modelo)</strong>
+      <div class="rain-periods" role="group" aria-label="Período">
+        ${RAIN_PERIODS.map(
+          (hours, i) =>
+            `<button type="button" data-period="${i}" aria-pressed="${i === period}">${hours} h</button>`,
+        ).join('')}
+      </div>
+      <span class="rain-from">Lluvia total en las próximas ${RAIN_PERIODS[period]} h desde el ${formatArgentineTime(rain.from)}</span>
+      <span class="rain-scale">${RAIN_CLASSES.map(
+        (c) => `<span class="rain-step"><span class="rain-swatch" style="background:${c.colour}"></span>${c.label}</span>`,
+      ).join('')}<span class="rain-unit">mm</span></span>
+      <p class="flood-note">Modelo ${escapeHtml(rain.model)} vía Open-Meteo${run}. <strong>No es un pronóstico del SMN.</strong></p>`;
+  }
+
+  return {
+    layer,
+    panel,
+    setRain(next) {
+      rain = next?.points?.length ? next : null;
+      drawCells();
+      draw();
+    },
+  };
+}
+
+function formatMillimetres(mm) {
+  return `${mm.toLocaleString('es-AR', { maximumFractionDigits: 0 })} mm`;
 }
