@@ -14,6 +14,7 @@ import { buildStations, inaUrls, seriesIndex } from './ina.js';
 import { mergeSnapshot } from './merge.js';
 import { FORECAST_URL, parseForecasts } from './ina-forecast.js';
 import { SMN_FEEDS, parseRss, parseCap, selectNotices } from './smn.js';
+import { CONAE_CAPABILITIES, parseFloodDays } from './conae.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 // Readings are asked for this far back; a Station with nothing newer has no data.
@@ -70,8 +71,15 @@ async function collectSmn(now) {
   return { notices: selectNotices(notices, now) };
 }
 
+async function collectConae() {
+  const floodDays = parseFloodDays(await fetchText(CONAE_CAPABILITIES));
+  if (!floodDays.length) throw new Error('CONAE no lista capas de agua en superficie');
+  return { floodDays };
+}
+
 // Each source's collector. A failure in one never stops the others.
 const COLLECTORS = {
+  conae: collectConae,
   ina: collectIna,
   inaForecast: collectInaForecasts,
   smn: collectSmn,

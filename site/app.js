@@ -57,6 +57,7 @@ function render(now = Date.now()) {
   $('summary').innerHTML = renderSummary(ranked);
   $('stations').innerHTML = ranked.map((station) => renderStation(station, now)).join('');
   stationMap.update(ranked, now);
+  stationMap.setFloodDays(snapshot.floodDays);
   renderNoticesSection(now);
   if (selectedId !== null) highlightInList(selectedId, { scroll: false });
   if (detailId !== null) renderDetailOf(detailId, now);

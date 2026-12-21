@@ -22,7 +22,16 @@ const OSM_CREDIT =
 export function createStationMap(element, { onSelect }) {
   const map = L.map(element, { zoomControl: true, attributionControl: true });
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
-  map.fitBounds(CORRIDOR_BOUNDS);
+  // A map created while hidden (the phone's list view) has no size, so it is
+  // framed on the Corridor the first time it is shown.
+  map.setView([-30, -58], 5);
+  let framed = false;
+  function frameCorridor() {
+    if (framed || map.getSize().x === 0) return;
+    map.fitBounds(CORRIDOR_BOUNDS);
+    framed = true;
+  }
+  frameCorridor();
   L.tileLayer(OSM_TILES, { maxZoom: 18, attribution: OSM_CREDIT }).addTo(map);
 
   // Station markers sit above every area layer.
@@ -40,6 +49,10 @@ export function createStationMap(element, { onSelect }) {
   }
   map.on('overlayadd', (e) => legends.get(e.layer)?.addTo(map));
   map.on('overlayremove', (e) => legends.get(e.layer)?.remove());
+
+  // CONAE's daily Flood extent, loaded straight from CONAE (ADR 0003).
+  const flood = createFloodLayer(map);
+  addOverlay(flood.layer, 'Agua en superficie (CONAE)', { legend: flood.panel });
 
   // SMN Warnings and Short-term notices.
   const noticeLayer = L.layerGroup();
@@ -80,6 +93,7 @@ export function createStationMap(element, { onSelect }) {
   }
 
   function select(id, { pan = false } = {}) {
+    if (pan) framed = true; // panning to a Station replaces the first framing
     const previous = markers.get(selectedId);
     if (previous) previous.setIcon(markerIcon(...iconStateOf(previous), false));
     selectedId = id;
@@ -114,12 +128,14 @@ export function createStationMap(element, { onSelect }) {
     const notice = shownNotices.find((n) => n.index === index);
     if (!notice) return;
     if (!map.hasLayer(noticeLayer)) noticeLayer.addTo(map);
+    framed = true;
     map.fitBounds(L.latLngBounds(notice.polygons.flat()), { padding: [24, 24], maxZoom: 9 });
   }
 
   return {
     update,
     select,
+    setFloodDays: flood.setDays,
     drawNotices,
     focusNotice,
     addOverlay,
@@ -128,6 +144,7 @@ export function createStationMap(element, { onSelect }) {
     // must be measured again.
     resize: () => {
       map.invalidateSize();
+      frameCorridor();
       const marker = markers.get(selectedId);
       if (marker?.isPopupOpen()) marker.getPopup().update();
     },
@@ -213,4 +230,84 @@ function noticeLegend() {
     return box;
   };
   return legend;
+}
+
+// CONAE Flood extent: one image per day for the last 7 days, most recent
+// first, with a control to step back through them. Coarse (375 m to 1 km),
+// not live, no depth, and cloud hides the ground: the panel says so.
+const CONAE_WMS = 'https://geoservicios2.conae.gov.ar/geoserver/Inundaciones/wms';
+const CONAE_STYLE = 'estilo_NOAA20-SNPP-GOES19_VIIRS-VIIRS-ABI_FLD';
+const FALLBACK_DAY = { layer: 'NOAA20-SNPP-GOES19_VIIRS-VIIRS-ABI_FLD_1', date: null };
+
+function createFloodLayer(map) {
+  let days = [FALLBACK_DAY];
+  let index = 0;
+
+  const layer = L.tileLayer.wms(CONAE_WMS, {
+    layers: FALLBACK_DAY.layer,
+    styles: CONAE_STYLE,
+    format: 'image/png',
+    transparent: true,
+    version: '1.3.0',
+    tileSize: 512,
+    opacity: 0.8,
+    bounds: L.latLngBounds([-55.9, -75], [-15, -45]),
+    attribution: 'Agua en superficie: <a href="https://www.conae.gov.ar">CONAE</a>',
+  });
+
+  const panel = L.control({ position: 'bottomleft' });
+  let box;
+  panel.onAdd = () => {
+    box = L.DomUtil.create('div', 'map-legend flood-panel');
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
+    box.addEventListener('click', (event) => {
+      const step = event.target.closest('[data-step]')?.dataset.step;
+      if (!step) return;
+      index = Math.min(days.length - 1, Math.max(0, index + Number(step)));
+      layer.setParams({ layers: days[index].layer });
+      draw();
+    });
+    draw();
+    return box;
+  };
+
+  function dayText(day) {
+    if (!day.date) return 'fecha desconocida';
+    const [y, m, d] = day.date.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function draw() {
+    if (!box) return;
+    const day = days[index];
+    box.innerHTML = `
+      <strong>Agua en superficie (CONAE)</strong>
+      <div class="flood-step">
+        <button type="button" data-step="1" ${index >= days.length - 1 ? 'disabled' : ''} aria-label="Día anterior">◀</button>
+        <span class="flood-date" aria-live="polite">${dayText(day)}${index === 0 ? ' · el más reciente' : ''}</span>
+        <button type="button" data-step="-1" ${index === 0 ? 'disabled' : ''} aria-label="Día siguiente">▶</button>
+      </div>
+      <p class="flood-note">Imagen satelital de un día pasado, no en vivo. No muestra profundidad.</p>
+      <details class="flood-key">
+        <summary>Referencias</summary>
+        <span class="legend-row"><span class="key-swatch" style="background:linear-gradient(90deg,#1a9641,#fffcbd,#d7191c)"></span>Agua: parte del píxel cubierta, de 1 % (verde) a 100 % (rojo)</span>
+        <span class="legend-row"><span class="key-swatch" style="background:#0000ff"></span>Agua permanente (ríos, lagunas)</span>
+        <span class="legend-row"><span class="key-swatch" style="background:#808080"></span>Nubes: el satélite no vio el suelo</span>
+        <span class="flood-fine">Cada píxel mide de 375 m a 1 km.</span>
+      </details>`;
+  }
+
+  return {
+    layer,
+    panel,
+    setDays(list) {
+      const next = list?.length ? list : [FALLBACK_DAY];
+      const current = days[index]?.date;
+      days = next;
+      index = Math.max(0, days.findIndex((d) => d.date === current));
+      layer.setParams({ layers: days[index].layer });
+      draw();
+    },
+  };
 }
