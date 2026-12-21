@@ -9,6 +9,7 @@ import { escapeHtml } from './lib/html.js';
 import { createStationMap } from './map.js';
 import { renderDetail } from './detail.js';
 import { forecastMarkHtml } from './lib/forecast-html.js';
+import { noticesToShow, renderNotices, noticesSummary } from './notices-view.js';
 
 const SNAPSHOT_URL = 'data/snapshot.json';
 const RERENDER_EVERY_MS = 60 * 1000;
@@ -20,6 +21,7 @@ const $ = (id) => document.getElementById(id);
 let snapshot = null;
 let selectedId = null;
 let detailId = null;
+let selectedNotice = null;
 
 const stationMap = createStationMap($('map'), { onSelect: (id) => select(id, 'map') });
 
@@ -55,6 +57,7 @@ function render(now = Date.now()) {
   $('summary').innerHTML = renderSummary(ranked);
   $('stations').innerHTML = ranked.map((station) => renderStation(station, now)).join('');
   stationMap.update(ranked, now);
+  renderNoticesSection(now);
   if (selectedId !== null) highlightInList(selectedId, { scroll: false });
   if (detailId !== null) renderDetailOf(detailId, now);
 }
@@ -90,6 +93,27 @@ function renderSourceFailures() {
     })
     .join('');
 }
+
+// SMN Warnings and Short-term notices: never shown past their validity.
+function renderNoticesSection(now) {
+  const shown = noticesToShow(snapshot.notices, now);
+  $('notices-summary').innerHTML = noticesSummary(shown);
+  $('notices-list').innerHTML = renderNotices(shown, snapshot.stations, now, selectedNotice);
+  const smn = snapshot.sources?.smn;
+  $('notices-source').textContent = smn?.lastGoodAt
+    ? `Fuente: SMN. Leído el ${formatArgentineTime(smn.lastGoodAt)}.`
+    : 'Fuente: SMN. Todavía no se pudo leer.';
+  stationMap.drawNotices(shown, now);
+}
+
+$('notices-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-notice]');
+  if (!button) return;
+  selectedNotice = Number(button.dataset.notice);
+  renderNoticesSection(Date.now());
+  if (!SIDE_BY_SIDE.matches) setView('map');
+  stationMap.focusNotice(selectedNotice, Date.now());
+});
 
 function renderSummary(stations) {
   const count = { evacuation: 0, alert: 0, normal: 0, 'no-data': 0 };

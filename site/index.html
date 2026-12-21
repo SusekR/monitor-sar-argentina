@@ -34,6 +34,14 @@
     <div class="layout">
       <main class="panel list-panel" id="list-panel">
         <div id="list-view">
+          <details class="notices" id="notices">
+            <summary>
+              <span class="notices-title">Alertas y avisos del SMN</span>
+              <span class="notices-summary" id="notices-summary">Cargando…</span>
+            </summary>
+            <div id="notices-list"></div>
+            <p class="notices-source" id="notices-source"></p>
+          </details>
           <h2 class="section-title">Estaciones de los ríos, de peor a mejor</h2>
           <p class="summary" id="summary" aria-live="polite"></p>
           <ol class="stations" id="stations"></ol>
@@ -52,6 +60,11 @@
           <p>
             Cada altura se mide desde el cero propio de su estación: las alturas de dos estaciones no
             se pueden comparar entre sí. Las horas son de Argentina.
+          </p>
+          <p>
+            <strong>Alertas y avisos:</strong> Servicio Meteorológico Nacional (SMN), licencia CC BY 4.0.
+            Una alerta del SMN es un aviso meteorológico, no un nivel de los ríos.
+            <a href="https://www.smn.gob.ar/alertas">smn.gob.ar/alertas</a>
           </p>
           <p>Mapa base: © colaboradores de OpenStreetMap.</p>
         </footer>
