@@ -30,3 +30,10 @@ const ICONS = {
 export function statusIcon(status) {
   return ICONS[status] ?? ICONS['no-data'];
 }
+
+// Marks an Old Reading wherever it appears.
+export const clockIcon =
+  '<svg class="clock-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">' +
+  '<circle cx="12" cy="12" r="10" fill="#fff" stroke="currentColor" stroke-width="2.6"/>' +
+  '<path d="M12 6.5V12l3.8 2.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>' +
+  '</svg>';

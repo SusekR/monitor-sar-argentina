@@ -1,7 +1,8 @@
 import { stationStatus, statusLabel, hasLevels } from './lib/status.js';
 import { rankStations } from './lib/ranking.js';
 import { formatMetres, formatDataAge, formatArgentineTime } from './lib/format.js';
-import { statusIcon } from './lib/icons.js';
+import { statusIcon, clockIcon } from './lib/icons.js';
+import { isReadingOld, isSnapshotOld, dataAgeMs, snapshotAgeMs } from './lib/age.js';
 import { riverName, provinceName } from './lib/names.js';
 import { escapeHtml } from './lib/html.js';
 import { createStationMap } from './map.js';
@@ -40,12 +41,27 @@ async function loadSnapshot() {
 function render(now = Date.now()) {
   if (!snapshot) return;
   $('collected').textContent = `Datos reunidos el ${formatArgentineTime(snapshot.collectedAt)}`;
+  renderSnapshotAge(now);
 
   const ranked = rankStations(snapshot.stations);
   $('summary').innerHTML = renderSummary(ranked);
   $('stations').innerHTML = ranked.map((station) => renderStation(station, now)).join('');
   stationMap.update(ranked, now);
   if (selectedId !== null) highlightInList(selectedId, { scroll: false });
+}
+
+// A stopped job would otherwise look like calm rivers.
+function renderSnapshotAge(now) {
+  const banner = $('old-snapshot');
+  const old = isSnapshotOld(snapshot, now);
+  banner.hidden = !old;
+  document.body.classList.toggle('snapshot-old', old);
+  if (old) {
+    banner.innerHTML =
+      `${clockIcon}<span><strong>Datos viejos.</strong> Se reunieron el ` +
+      `${formatArgentineTime(snapshot.collectedAt)}, ${formatDataAge(snapshotAgeMs(snapshot, now))}. ` +
+      'La actualización horaria no está llegando: los ríos pueden haber cambiado.</span>';
+  }
 }
 
 function renderSummary(stations) {
@@ -81,10 +97,11 @@ function renderStation(station, now) {
     .filter(Boolean)
     .join(' · ');
   const reading = station.reading;
-  const age = reading ? formatDataAge(now - Date.parse(reading.observedAt)) : null;
+  const age = reading ? formatDataAge(dataAgeMs(reading, now)) : null;
+  const old = isReadingOld(reading, now);
 
   return `
-    <li class="station status-${status}" data-id="${station.id}">
+    <li class="station status-${status}${old ? ' is-old' : ''}" data-id="${station.id}">
       <button type="button" class="station-button" data-id="${station.id}">
         <span class="badge">${statusIcon(status)}<span>${escapeHtml(statusLabel(station))}</span></span>
         <span class="station-main">
@@ -95,6 +112,7 @@ function renderStation(station, now) {
           ${
             reading
               ? `<strong class="height">${formatMetres(reading.height)}</strong>
+                 ${old ? `<span class="old-tag">${clockIcon} Dato viejo</span>` : ''}
                  <span class="age" title="Observado el ${formatArgentineTime(reading.observedAt)}">${age}</span>`
               : '<strong class="height">—</strong><span class="age">sin lectura reciente</span>'
           }

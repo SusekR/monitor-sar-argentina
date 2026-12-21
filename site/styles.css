@@ -442,3 +442,78 @@ body[data-view='map'] .list-panel {
 .popup.status-no-data .popup-status .status-icon {
   color: var(--no-data);
 }
+
+/* Old data: stays visible, marked with a clock and the words "dato viejo". */
+
+.old-snapshot {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.7rem 1rem;
+  background: #1a1a1a;
+  color: #fff;
+  font-size: 0.95rem;
+}
+
+.old-snapshot[hidden] {
+  display: none;
+}
+
+.old-snapshot .clock-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: #1a1a1a;
+}
+
+.old-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.15rem 0;
+  padding: 0.05rem 0.45rem 0.05rem 0.2rem;
+  border: 2px solid #1a1a1a;
+  border-radius: 6px;
+  background: #fff;
+  color: #1a1a1a;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.old-tag .clock-icon {
+  color: #1a1a1a;
+}
+
+.station.is-old .height {
+  color: var(--ink-soft);
+}
+
+.station.is-old .age {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.marker-clock {
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  line-height: 0;
+}
+
+.marker-clock .clock-icon {
+  width: 16px;
+  height: 16px;
+  color: #1a1a1a;
+}
+
+.station-marker.is-old .status-icon {
+  opacity: 0.75;
+}
+
+.popup .old-tag {
+  align-self: flex-start;
+}

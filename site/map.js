@@ -3,7 +3,8 @@
 
 import { stationStatus, statusLabel } from './lib/status.js';
 import { CORRIDOR_BOUNDS } from './lib/corridor.js';
-import { statusIcon } from './lib/icons.js';
+import { statusIcon, clockIcon } from './lib/icons.js';
+import { isReadingOld, dataAgeMs } from './lib/age.js';
 import { formatMetres, formatDataAge } from './lib/format.js';
 import { escapeHtml } from './lib/html.js';
 
@@ -30,10 +31,12 @@ export function createStationMap(element, { onSelect }) {
     rankedStations.forEach((station, index) => {
       if (!station.position) return;
       const status = stationStatus(station);
+      const old = isReadingOld(station.reading, now);
+      const label = `${station.name}: ${statusLabel(station)}${old ? ', dato viejo' : ''}`;
       const marker = L.marker([station.position.lat, station.position.lon], {
-        icon: markerIcon(status, station.id === selectedId),
-        title: `${station.name}: ${statusLabel(station)}`,
-        alt: `${station.name}: ${statusLabel(station)}`,
+        icon: markerIcon(status, old, station.id === selectedId),
+        title: label,
+        alt: label,
         keyboard: true,
         riseOnHover: true,
         zIndexOffset: (rankedStations.length - index) * 10,
@@ -48,11 +51,11 @@ export function createStationMap(element, { onSelect }) {
 
   function select(id, { pan = false } = {}) {
     const previous = markers.get(selectedId);
-    if (previous) previous.setIcon(markerIcon(iconStatusOf(previous), false));
+    if (previous) previous.setIcon(markerIcon(...iconStateOf(previous), false));
     selectedId = id;
     const marker = markers.get(id);
     if (!marker) return;
-    marker.setIcon(markerIcon(iconStatusOf(marker), true));
+    marker.setIcon(markerIcon(...iconStateOf(marker), true));
     if (pan) map.setView(marker.getLatLng(), Math.max(map.getZoom(), 9));
     marker.openPopup();
   }
@@ -64,18 +67,21 @@ export function createStationMap(element, { onSelect }) {
   };
 }
 
-function iconStatusOf(marker) {
-  return marker.options.icon.options.status;
+function iconStateOf(marker) {
+  const { status, old } = marker.options.icon.options;
+  return [status, old];
 }
 
-function markerIcon(status, selected) {
+// An Old Reading adds a clock to the marker.
+function markerIcon(status, old, selected) {
   const icon = L.divIcon({
-    className: `station-marker status-${status}${selected ? ' is-selected' : ''}`,
-    html: statusIcon(status),
+    className: `station-marker status-${status}${old ? ' is-old' : ''}${selected ? ' is-selected' : ''}`,
+    html: statusIcon(status) + (old ? `<span class="marker-clock">${clockIcon}</span>` : ''),
     iconSize: selected ? [40, 40] : [30, 30],
     popupAnchor: [0, selected ? -18 : -13],
   });
   icon.options.status = status;
+  icon.options.old = old;
   return icon;
 }
 
@@ -87,8 +93,9 @@ function popupHtml(station, now) {
       <span class="popup-status">${statusIcon(stationStatus(station))} ${escapeHtml(statusLabel(station))}</span>
       ${
         reading
-          ? `<span class="popup-reading">${formatMetres(reading.height)} · ${formatDataAge(now - Date.parse(reading.observedAt))}</span>`
+          ? `<span class="popup-reading">${formatMetres(reading.height)} · ${formatDataAge(dataAgeMs(reading, now))}</span>`
           : '<span class="popup-reading">Sin lectura reciente</span>'
       }
+      ${isReadingOld(reading, now) ? `<span class="old-tag">${clockIcon} Dato viejo</span>` : ''}
     </div>`;
 }
