@@ -1,0 +1,12 @@
+{
+  "name": "monitor-sar",
+  "private": true,
+  "type": "module",
+  "description": "Mapa operativo de inundaciones y clima severo para el Cuerpo Argentino de Rescate SAR.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "collect": "node job/collect.js",
+    "serve": "node scripts/serve.js"
+  }
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="robots" content="noindex" />
+    <title>Monitor SAR</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <h1>Monitor SAR</h1>
+      <p class="collected" id="collected">Cargando datos…</p>
+    </header>
+
+    <p class="notice" role="note">
+      <strong>No es un servicio oficial.</strong>
+      Que un río alcance el nivel de evacuación de INA no es una orden de evacuación.
+    </p>
+
+    <main>
+      <h2 class="section-title">Estaciones de los ríos, de peor a mejor</h2>
+      <p class="summary" id="summary" aria-live="polite"></p>
+      <ol class="stations" id="stations"></ol>
+      <p class="load-error" id="load-error" role="alert" hidden></p>
+    </main>
+
+    <footer class="sources">
+      <p>
+        <strong>Fuente:</strong> Instituto Nacional del Agua (INA), alturas de la red de escalas de
+        Prefectura Naval Argentina, con los niveles de alerta y de evacuación que publica INA para
+        cada estación.
+        <a href="https://alerta.ina.gob.ar/">alerta.ina.gob.ar</a>
+      </p>
+      <p>
+        Cada altura se mide desde el cero propio de su estación: las alturas de dos estaciones no se
+        pueden comparar entre sí. Las horas son de Argentina.
+      </p>
+    </footer>
+  </body>
+</html>
