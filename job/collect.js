@@ -13,21 +13,26 @@ import { pathToFileURL } from 'node:url';
 import { buildStations, inaUrls, seriesIndex } from './ina.js';
 import { mergeSnapshot } from './merge.js';
 import { FORECAST_URL, parseForecasts } from './ina-forecast.js';
+import { SMN_FEEDS, parseRss, parseCap, selectNotices } from './smn.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 // Readings are asked for this far back; a Station with nothing newer has no data.
 const READINGS_WINDOW_DAYS = 8;
 
-export async function fetchJson(url, { timeoutMs = 60_000, attempts = 3 } = {}) {
+export async function fetchJson(url, options) {
+  return JSON.parse(await fetchText(url, { accept: 'application/json', ...options }));
+}
+
+export async function fetchText(url, { timeoutMs = 60_000, attempts = 3, accept = '*/*' } = {}) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const response = await fetch(url, {
         signal: AbortSignal.timeout(timeoutMs),
-        headers: { accept: 'application/json', 'user-agent': 'monitor-sar (GitHub Actions)' },
+        headers: { accept, 'user-agent': 'monitor-sar (GitHub Actions)' },
       });
       if (!response.ok) throw new Error(`HTTP ${response.status} en ${url}`);
-      return await response.json();
+      return await response.text();
     } catch (error) {
       lastError = error;
       if (attempt < attempts) await new Promise((r) => setTimeout(r, 2000 * attempt));
@@ -54,10 +59,22 @@ async function collectInaForecasts() {
   return { forecasts: parseForecasts(await fetchJson(FORECAST_URL)) };
 }
 
+// Every CAP file linked from both feeds. One unreadable file fails the whole
+// source, so a Warning is never dropped silently.
+async function collectSmn(now) {
+  const notices = [];
+  for (const [kind, feed] of Object.entries(SMN_FEEDS)) {
+    const links = [...new Set(parseRss(await fetchText(feed)).map((item) => item.link))];
+    for (const url of links) notices.push(...parseCap(await fetchText(url), { kind, url, now }));
+  }
+  return { notices: selectNotices(notices, now) };
+}
+
 // Each source's collector. A failure in one never stops the others.
 const COLLECTORS = {
   ina: collectIna,
   inaForecast: collectInaForecasts,
+  smn: collectSmn,
 };
 
 async function runCollectors(now) {
