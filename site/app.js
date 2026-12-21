@@ -7,6 +7,7 @@ import { isReadingOld, isSnapshotOld, dataAgeMs, snapshotAgeMs } from './lib/age
 import { riverName, provinceName } from './lib/names.js';
 import { escapeHtml } from './lib/html.js';
 import { createStationMap } from './map.js';
+import { renderDetail } from './detail.js';
 
 const SNAPSHOT_URL = 'data/snapshot.json';
 const RERENDER_EVERY_MS = 60 * 1000;
@@ -17,6 +18,7 @@ const $ = (id) => document.getElementById(id);
 
 let snapshot = null;
 let selectedId = null;
+let detailId = null;
 
 const stationMap = createStationMap($('map'), { onSelect: (id) => select(id, 'map') });
 
@@ -27,6 +29,7 @@ async function loadSnapshot() {
     snapshot = await response.json();
     $('load-error').hidden = true;
     render();
+    openDetailFromAddress();
   } catch (error) {
     console.error(error);
     if (!snapshot) {
@@ -50,6 +53,7 @@ function render(now = Date.now()) {
   $('stations').innerHTML = ranked.map((station) => renderStation(station, now)).join('');
   stationMap.update(ranked, now);
   if (selectedId !== null) highlightInList(selectedId, { scroll: false });
+  if (detailId !== null) renderDetailOf(detailId, now);
 }
 
 // A stopped job would otherwise look like calm rivers.
@@ -143,18 +147,97 @@ function renderStation(station, now) {
     </li>`;
 }
 
-// Choosing a Station in the list shows it on the map; choosing a marker
-// highlights it in the list.
+// Choosing a Station in the list opens its detail and centres the map on
+// it; choosing a marker highlights it in the list and offers its detail.
 function select(id, from) {
   selectedId = id;
   highlightInList(id, { scroll: from === 'map' });
   if (from === 'list') {
-    if (!SIDE_BY_SIDE.matches) setView('map');
     stationMap.select(id, { pan: true });
+    openDetail(id);
   } else {
     stationMap.select(id);
   }
 }
+
+const stationById = (id) => snapshot?.stations.find((s) => s.id === id);
+
+function renderDetailOf(id, now = Date.now()) {
+  const station = stationById(id);
+  if (!station) return false;
+  $('detail').innerHTML = renderDetail(station, now);
+  return true;
+}
+
+// The detail takes the list's place. It has its own address, so the phone's
+// back button closes it.
+function openDetail(id, { push = true } = {}) {
+  if (!renderDetailOf(id)) return;
+  detailId = id;
+  $('list-view').hidden = true;
+  $('detail').hidden = false;
+  $('list-panel').scrollTop = 0;
+  if (!SIDE_BY_SIDE.matches) setView('list');
+  if (push && history.state?.detail !== id) history.pushState({ detail: id }, '', `#estacion-${id}`);
+  $('detail-title').focus({ preventScroll: true });
+}
+
+function closeDetail() {
+  if (detailId === null) return;
+  const id = detailId;
+  detailId = null;
+  $('detail').hidden = true;
+  $('list-view').hidden = false;
+  const row = document.querySelector(`.station[data-id="${id}"]`);
+  row?.scrollIntoView({ block: 'center' });
+  row?.querySelector('button').focus({ preventScroll: true });
+}
+
+function openDetailFromAddress() {
+  const match = /^#estacion-(\d+)$/.exec(location.hash);
+  if (!match) return;
+  const id = Number(match[1]);
+  selectedId = id;
+  highlightInList(id, { scroll: false });
+  stationMap.select(id, { pan: true });
+  openDetail(id, { push: false });
+}
+
+window.addEventListener('hashchange', () => {
+  if (location.hash !== `#estacion-${detailId}`) openDetailFromAddress();
+});
+
+window.addEventListener('popstate', (event) => {
+  if (event.state?.detail) openDetail(event.state.detail, { push: false });
+  else closeDetail();
+});
+
+function leaveDetail() {
+  if (history.state?.detail) history.back();
+  else {
+    history.replaceState(null, '', location.pathname + location.search);
+    closeDetail();
+  }
+}
+
+$('detail').addEventListener('click', (event) => {
+  const action = event.target.closest('[data-action]')?.dataset.action;
+  if (action === 'close-detail') leaveDetail();
+  if (action === 'show-map') {
+    setView('map');
+    if (detailId !== null) stationMap.select(detailId, { pan: true });
+  }
+});
+
+// "Ver detalle" inside a marker's popup.
+$('map').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-action="open-detail"]');
+  if (button) openDetail(Number(button.dataset.id));
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && detailId !== null) leaveDetail();
+});
 
 function highlightInList(id, { scroll }) {
   for (const row of document.querySelectorAll('.station.is-selected')) {

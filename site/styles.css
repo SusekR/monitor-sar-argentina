@@ -568,3 +568,239 @@ body[data-view='map'] .list-panel {
   color: var(--ink-soft);
   font-weight: 600;
 }
+
+/* Station detail. */
+
+.detail {
+  padding: 0.75rem 0 1rem;
+}
+
+.detail[hidden],
+#list-view[hidden] {
+  display: none;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.detail-actions button,
+.popup-detail {
+  min-height: var(--touch);
+  padding: 0 1rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.detail-back {
+  background: var(--ink) !important;
+  color: var(--paper) !important;
+}
+
+@media (min-width: 56rem) {
+  .detail-to-map {
+    display: none;
+  }
+}
+
+.detail-header .badge {
+  margin-bottom: 0.3rem;
+}
+
+.detail-header.status-alert .badge .status-icon {
+  color: var(--alert-ink);
+}
+
+.detail-header.status-no-data .badge {
+  background: var(--no-data-bg);
+  border: 1px dashed var(--no-data);
+}
+
+.detail-header.status-no-data .badge .status-icon {
+  color: var(--no-data);
+}
+
+.detail-name {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.15;
+}
+
+.detail-name:focus {
+  outline: none;
+}
+
+.detail-place {
+  margin: 0.15rem 0 0.75rem;
+  color: var(--ink-soft);
+}
+
+.detail-reading p {
+  margin: 0;
+}
+
+.detail-height {
+  font-size: 2.4rem;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-observed {
+  margin-top: 0.2rem !important;
+}
+
+.detail-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  align-items: center;
+  margin-top: 0.3rem !important;
+}
+
+.detail-marks .trend {
+  font-size: 1rem;
+}
+
+.detail-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.9rem 0 0;
+}
+
+.level-key {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.level-key dt {
+  font-weight: 600;
+}
+
+.level-key dd {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-key::before {
+  content: '';
+  width: 2rem;
+  border-top: 3px solid;
+}
+
+.level-key-alert::before {
+  border-top: 3px dashed #8a6100;
+}
+
+.level-key-evacuation::before {
+  border-top: 4px solid var(--evacuation);
+}
+
+.detail-no-levels {
+  margin: 0.9rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--no-data);
+  border-radius: var(--radius);
+  background: var(--no-data-bg);
+}
+
+.detail-chart {
+  margin: 1rem 0 0;
+}
+
+.detail-chart figcaption {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.station-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 0.25rem;
+  font-family: inherit;
+}
+
+.station-chart .grid {
+  stroke: #dcdcdc;
+  stroke-width: 1;
+}
+
+.station-chart .tick {
+  font-size: 11px;
+  fill: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.station-chart .level-evacuation {
+  stroke: var(--evacuation);
+}
+
+.station-chart .level-alert {
+  stroke: #8a6100;
+}
+
+.station-chart .level-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+}
+
+.station-chart .level-label-evacuation {
+  fill: var(--evacuation);
+}
+
+.station-chart .level-label-alert {
+  fill: #6b4b00;
+}
+
+.station-chart .reading-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.station-chart .reading-point {
+  fill: var(--ink);
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.station-chart .chart-empty {
+  font-size: 13px;
+  fill: var(--ink-soft);
+}
+
+.detail-zero {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--ink);
+  background: var(--panel);
+  font-size: 0.9rem;
+}
+
+.detail-source {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.popup-detail {
+  margin-top: 0.4rem;
+  min-height: 40px;
+}
