@@ -12,6 +12,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { buildStations, inaUrls, seriesIndex } from './ina.js';
 import { mergeSnapshot } from './merge.js';
+import { FORECAST_URL, parseForecasts } from './ina-forecast.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 // Readings are asked for this far back; a Station with nothing newer has no data.
@@ -49,9 +50,14 @@ async function collectIna(now) {
   return { stations };
 }
 
+async function collectInaForecasts() {
+  return { forecasts: parseForecasts(await fetchJson(FORECAST_URL)) };
+}
+
 // Each source's collector. A failure in one never stops the others.
 const COLLECTORS = {
   ina: collectIna,
+  inaForecast: collectInaForecasts,
 };
 
 async function runCollectors(now) {

@@ -3,11 +3,13 @@
 
 import { stationStatus, statusLabel } from './lib/status.js';
 import { CORRIDOR_BOUNDS } from './lib/corridor.js';
-import { statusIcon, clockIcon } from './lib/icons.js';
+import { statusIcon, clockIcon, forecastIcon } from './lib/icons.js';
 import { isReadingOld, dataAgeMs } from './lib/age.js';
 import { formatMetres, formatDataAge } from './lib/format.js';
 import { escapeHtml } from './lib/html.js';
 import { trendHtml } from './lib/trend-html.js';
+import { forecastMarkHtml } from './lib/forecast-html.js';
+import { forecastMark } from './lib/forecast.js';
 
 const L = window.L;
 
@@ -33,9 +35,12 @@ export function createStationMap(element, { onSelect }) {
       if (!station.position) return;
       const status = stationStatus(station);
       const old = isReadingOld(station.reading, now);
-      const label = `${station.name}: ${statusLabel(station)}${old ? ', dato viejo' : ''}`;
+      const rising = Boolean(forecastMark(station, now));
+      const label =
+        `${station.name}: ${statusLabel(station)}` +
+        `${old ? ', dato viejo' : ''}${rising ? ', pronóstico de superar un nivel' : ''}`;
       const marker = L.marker([station.position.lat, station.position.lon], {
-        icon: markerIcon(status, old, station.id === selectedId),
+        icon: markerIcon(status, old, rising, station.id === selectedId),
         title: label,
         alt: label,
         keyboard: true,
@@ -75,20 +80,25 @@ export function createStationMap(element, { onSelect }) {
 }
 
 function iconStateOf(marker) {
-  const { status, old } = marker.options.icon.options;
-  return [status, old];
+  const { status, old, rising } = marker.options.icon.options;
+  return [status, old, rising];
 }
 
-// An Old Reading adds a clock to the marker.
-function markerIcon(status, old, selected) {
+// An Old Reading adds a clock to the marker; a "forecast to exceed" mark adds
+// an upward arrow.
+function markerIcon(status, old, rising, selected) {
   const icon = L.divIcon({
     className: `station-marker status-${status}${old ? ' is-old' : ''}${selected ? ' is-selected' : ''}`,
-    html: statusIcon(status) + (old ? `<span class="marker-clock">${clockIcon}</span>` : ''),
+    html:
+      statusIcon(status) +
+      (old ? `<span class="marker-clock">${clockIcon}</span>` : '') +
+      (rising ? `<span class="marker-forecast">${forecastIcon}</span>` : ''),
     iconSize: selected ? [40, 40] : [30, 30],
     popupAnchor: [0, selected ? -18 : -13],
   });
   icon.options.status = status;
   icon.options.old = old;
+  icon.options.rising = rising;
   return icon;
 }
 
@@ -104,6 +114,7 @@ function popupHtml(station, now) {
           : '<span class="popup-reading">Sin lectura reciente</span>'
       }
       ${trendHtml(station)}
+      ${forecastMarkHtml(station, now)}
       ${isReadingOld(reading, now) ? `<span class="old-tag">${clockIcon} Dato viejo</span>` : ''}
       <button type="button" class="popup-detail" data-action="open-detail" data-id="${station.id}">Ver detalle</button>
     </div>`;

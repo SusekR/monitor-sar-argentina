@@ -219,6 +219,7 @@ body[data-view='map'] .list-panel {
   grid-template-areas:
     'badge reading'
     'main reading'
+    'forecast forecast'
     'levels levels';
   gap: 0.2rem 0.75rem;
   width: 100%;
@@ -803,4 +804,94 @@ body[data-view='map'] .list-panel {
 .popup-detail {
   margin-top: 0.4rem;
   min-height: 40px;
+}
+
+/* "Forecast to exceed" mark: an upward arrow and the words, never colour alone. */
+
+.station-forecast {
+  grid-area: forecast;
+}
+
+.forecast-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+  padding: 0.1rem 0.5rem 0.1rem 0.25rem;
+  border: 2px dashed currentColor;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.forecast-evacuation {
+  color: var(--evacuation);
+}
+
+.forecast-alert {
+  color: #6b4b00;
+}
+
+.marker-forecast {
+  position: absolute;
+  right: -7px;
+  top: -6px;
+  line-height: 0;
+}
+
+.marker-forecast .forecast-icon {
+  width: 16px;
+  height: 16px;
+  color: #1a1a1a;
+}
+
+.popup .forecast-mark {
+  align-self: flex-start;
+  font-size: 0.8rem;
+}
+
+.station-chart .forecast-band {
+  fill: #9aa7b4;
+  fill-opacity: 0.35;
+  stroke: #5d6b78;
+  stroke-width: 1;
+}
+
+.station-chart .forecast-middle {
+  fill: none;
+  stroke: #1a1a1a;
+  stroke-width: 2;
+}
+
+.station-chart .forecast-point {
+  fill: #fff;
+  stroke: #1a1a1a;
+  stroke-width: 1.5;
+}
+
+.station-chart .now-line {
+  stroke: #1a1a1a;
+  stroke-width: 1;
+  stroke-dasharray: 1 2;
+}
+
+.station-chart .now-label {
+  font-size: 10px;
+  font-weight: 700;
+  fill: #1a1a1a;
+}
+
+.detail-forecast-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+}
+
+.key-band {
+  display: inline-block;
+  width: 1.4rem;
+  height: 0.8rem;
+  vertical-align: -0.1rem;
+  background: rgb(154 167 180 / 0.35);
+  border: 1px solid #5d6b78;
 }

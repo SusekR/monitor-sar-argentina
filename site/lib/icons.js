@@ -37,3 +37,10 @@ export const clockIcon =
   '<circle cx="12" cy="12" r="10" fill="#fff" stroke="currentColor" stroke-width="2.6"/>' +
   '<path d="M12 6.5V12l3.8 2.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>' +
   '</svg>';
+
+// Marks a Station forecast to exceed a level: an upward arrow in a circle.
+export const forecastIcon =
+  '<svg class="forecast-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">' +
+  '<circle cx="12" cy="12" r="10.5" fill="#fff" stroke="currentColor" stroke-width="2.4"/>' +
+  '<path d="M12 17.5V7M7.5 11 12 6.5 16.5 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '</svg>';
