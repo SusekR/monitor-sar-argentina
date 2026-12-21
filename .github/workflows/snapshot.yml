@@ -1,6 +1,9 @@
 # Every hour: test, collect a new Snapshot, and publish it with the page on
-# GitHub Pages. If collecting fails, nothing is published and the previous
-# Snapshot stays online.
+# GitHub Pages.
+#
+# A source that cannot be read keeps its data from the Snapshot published
+# last time. If no source has anything to show, the collect step fails,
+# nothing is published, and the previous Snapshot stays online.
 
 name: Snapshot
 
@@ -12,11 +15,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -25,6 +23,10 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -38,10 +40,14 @@ jobs:
       - name: Test
         run: npm test
 
-      - name: Collect the Snapshot
-        run: node job/collect.js --out site/data/snapshot.json
+      - id: pages
+        uses: actions/configure-pages@v6
 
-      - uses: actions/configure-pages@v6
+      - name: Collect the Snapshot
+        run: >
+          node job/collect.js
+          --out site/data/snapshot.json
+          --previous "${{ steps.pages.outputs.base_url }}/data/snapshot.json"
 
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -49,3 +55,18 @@ jobs:
 
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # GitHub switches off timed jobs after 60 days without repository activity
+  # (ADR 0002). Enabling the workflow through the API resets that count, so
+  # every run keeps the next 60 days alive. It runs apart from publishing so
+  # a failing source never stops it.
+  keep-alive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the hourly job switched on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/snapshot.yml/enable"

@@ -42,6 +42,7 @@ function render(now = Date.now()) {
   if (!snapshot) return;
   $('collected').textContent = `Datos reunidos el ${formatArgentineTime(snapshot.collectedAt)}`;
   renderSnapshotAge(now);
+  renderSourceFailures();
 
   const ranked = rankStations(snapshot.stations);
   $('summary').innerHTML = renderSummary(ranked);
@@ -62,6 +63,24 @@ function renderSnapshotAge(now) {
       `${formatArgentineTime(snapshot.collectedAt)}, ${formatDataAge(snapshotAgeMs(snapshot, now))}. ` +
       'La actualización horaria no está llegando: los ríos pueden haber cambiado.</span>';
   }
+}
+
+// A source that could not be read keeps its last good data; say so.
+function renderSourceFailures() {
+  const box = $('source-failures');
+  const failing = Object.values(snapshot.sources ?? {}).filter((source) => source.ok === false);
+  box.hidden = failing.length === 0;
+  box.innerHTML = failing
+    .map((source) => {
+      const since = source.failingSince
+        ? ` desde el ${formatArgentineTime(source.failingSince)}`
+        : '';
+      const kept = source.lastGoodAt
+        ? `Se muestran sus últimos datos buenos, leídos el ${formatArgentineTime(source.lastGoodAt)}.`
+        : 'No hay datos anteriores para mostrar.';
+      return `<p><strong>No se pudo leer ${escapeHtml(source.name)}${since}.</strong> ${kept}</p>`;
+    })
+    .join('');
 }
 
 function renderSummary(stations) {

@@ -517,3 +517,24 @@ body[data-view='map'] .list-panel {
 .popup .old-tag {
   align-self: flex-start;
 }
+
+/* A source that could not be read. */
+
+.source-failures {
+  padding: 0.6rem 1rem;
+  background: #fff3cd;
+  border-bottom: 3px solid #1a1a1a;
+  font-size: 0.95rem;
+}
+
+.source-failures[hidden] {
+  display: none;
+}
+
+.source-failures p {
+  margin: 0;
+}
+
+.source-failures p + p {
+  margin-top: 0.3rem;
+}
