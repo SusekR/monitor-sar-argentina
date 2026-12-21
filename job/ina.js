@@ -4,7 +4,8 @@
 // series:        /a5/obs/puntual/series?tabla=alturas_prefe&var_id=2&proc_id=1
 // observaciones: /a5/obs/puntual/observaciones?tipo=puntual&series_id=…&timestart=…&timeend=…
 
-export const INA_BASE = 'https://alerta.ina.gob.ar/a5/obs/puntual';
+// INA_BASE can be pointed elsewhere to rehearse INA being unreachable.
+export const INA_BASE = process.env.INA_BASE ?? 'https://alerta.ina.gob.ar/a5/obs/puntual';
 
 export const inaUrls = {
   estaciones: () => `${INA_BASE}/estaciones?tabla=alturas_prefe&has_obs=true`,
