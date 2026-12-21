@@ -13,6 +13,7 @@ import { forecastMark } from './lib/forecast.js';
 import { LEVELS, inForceNow } from './lib/notices.js';
 import { formatArgentineTime } from './lib/format.js';
 import { RAIN_CLASSES, rainClass } from './lib/rain.js';
+import { IGN_MAX_FEATURES, IGN_OWS, ignFeaturesUrl, parseFacilities, parseTowns } from './lib/ign.js';
 
 const L = window.L;
 
@@ -68,6 +69,11 @@ export function createStationMap(element, { onSelect }) {
   map.createPane('rain').style.zIndex = 380;
   const rain = createRainLayer(map);
   addOverlay(rain.layer, 'Lluvia pronosticada (modelo)', { on: false, legend: rain.panel });
+
+  // IGN reference layers: health facilities, main roads and towns. All start
+  // off and load nothing until switched on.
+  map.createPane('reference').style.zIndex = 395;
+  createIgnLayers(map, addOverlay);
 
   // SMN Warnings and Short-term notices.
   const noticeLayer = L.layerGroup();
@@ -522,4 +528,153 @@ function createRainLayer(map) {
 
 function formatMillimetres(mm) {
   return `${mm.toLocaleString('es-AR', { maximumFractionDigits: 0 })} mm`;
+}
+
+// IGN reference layers. Roads come as map images; health facilities and towns
+// come as data for the part of the map on screen, drawn with their own
+// symbols, because IGN draws both as the same orange dot and allows no other
+// style. One key lists the ones switched on.
+const ZOOM_IN = 'zoom-in';
+const IGN_CREDIT = 'Referencias: <a href="https://www.ign.gob.ar/">IGN</a>';
+const IGN_LAYERS = {
+  facilities: { name: 'Centros de salud (IGN)', minZoom: 9, what: 'los centros de salud' },
+  roads: { name: 'Rutas principales (IGN)' },
+  towns: { name: 'Localidades (IGN)', minZoom: 8, what: 'las localidades' },
+};
+
+// Popups keep clear of the zoom buttons and the layer switch.
+const IGN_POPUP = { maxWidth: 260, autoPanPaddingTopLeft: [60, 12], autoPanPaddingBottomRight: [60, 12] };
+
+const facilityIcon = L.divIcon({
+  className: 'facility-marker',
+  html: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="3" fill="#fff" stroke="#b00000" stroke-width="2"/><path d="M8 4h4v4h4v4h-4v4H8v-4H4V8h4z" fill="#b00000"/></svg>',
+  iconSize: [22, 22],
+  popupAnchor: [0, -10],
+});
+
+function createIgnLayers(map, addOverlay) {
+  const states = new Map(); // key → message, for the layers switched on
+
+  const key = L.control({ position: 'bottomleft' });
+  let box;
+  key.onAdd = () => {
+    box = L.DomUtil.create('div', 'map-legend ign-key');
+    drawKey();
+    return box;
+  };
+  function drawKey() {
+    if (!box) return;
+    const rows = {
+      facilities: '<span class="legend-row"><span class="key-facility">' + facilityIcon.options.html + '</span>Centro de salud</span>',
+      roads: '<span class="legend-row"><span class="key-road"></span>Ruta nacional o provincial pavimentada</span>',
+      towns: '<span class="legend-row"><span class="key-town"></span>Localidad</span>',
+    };
+    const tooFar = [...states.entries()].filter(([, message]) => message === ZOOM_IN).map(([id]) => IGN_LAYERS[id].what);
+    box.innerHTML =
+      '<strong>IGN</strong>' +
+      [...states.entries()]
+        .map(([id, message]) => rows[id] + (message && message !== ZOOM_IN ? `<span class="ign-state">${message}</span>` : ''))
+        .join('') +
+      (tooFar.length ? `<span class="ign-state">Acercá el mapa para ver ${tooFar.join(' y ')}.</span>` : '');
+  }
+  function setState(id, message) {
+    if (message === undefined) states.delete(id);
+    else states.set(id, message);
+    if (states.size && !box?.parentNode) key.addTo(map);
+    if (!states.size) key.remove();
+    drawKey();
+  }
+
+  const roads = L.tileLayer.wms(IGN_OWS, {
+    layers: 'ign:vial_nacional,ign:vial_provincial',
+    // Every national road, and only the paved provincial ones (surface code 1):
+    // IGN's provincial layer also holds every gravel and dirt road.
+    CQL_FILTER: 'INCLUDE;rst=1',
+    format: 'image/png',
+    opacity: 0.75,
+    transparent: true,
+    version: '1.1.1',
+    tileSize: 512,
+    bounds: L.latLngBounds([-55.9, -75], [-21.7, -53.5]),
+    attribution: IGN_CREDIT,
+  });
+  roads.on('add', () => setState('roads', ''));
+  roads.on('remove', () => setState('roads', undefined));
+
+  const facilities = ignFeatureLayer(map, 'facilities', 'salud_020801', parseFacilities, (item) =>
+    L.marker([item.lat, item.lon], { icon: facilityIcon, title: item.name, alt: item.name, zIndexOffset: -1000 }).bindPopup(
+      `<div class="popup"><strong class="popup-name">${escapeHtml(item.name)}</strong>` +
+        (item.kind && item.kind !== item.name ? `<span>${escapeHtml(item.kind)}</span>` : '') +
+        '<span class="popup-source">Fuente: IGN</span></div>',
+      IGN_POPUP,
+    ),
+  setState);
+
+  const towns = ignFeatureLayer(map, 'towns', 'localidad_bahra', parseTowns, (item) =>
+    L.circleMarker([item.lat, item.lon], {
+      pane: 'reference',
+      radius: 5,
+      color: '#222',
+      weight: 2,
+      fillColor: '#fff',
+      fillOpacity: 1,
+    }).bindPopup(
+      `<div class="popup"><strong class="popup-name">${escapeHtml(item.name)}</strong>` +
+        `<span>${escapeHtml([item.department, item.province].filter(Boolean).join(', '))}</span></div>`,
+      IGN_POPUP,
+    ),
+  setState);
+
+  addOverlay(facilities, IGN_LAYERS.facilities.name, { on: false });
+  addOverlay(roads, IGN_LAYERS.roads.name, { on: false });
+  addOverlay(towns, IGN_LAYERS.towns.name, { on: false });
+}
+
+
+// A layer that asks IGN for what is on screen each time the map stops moving,
+// while it is switched on and the map is close enough.
+function ignFeatureLayer(map, id, layerName, parse, drawItem, setState) {
+  const { minZoom, what } = IGN_LAYERS[id];
+  const group = L.layerGroup();
+  group.getAttribution = () => IGN_CREDIT;
+  let controller = null;
+
+  async function load() {
+    controller?.abort();
+    if (map.getZoom() < minZoom) {
+      group.clearLayers();
+      setState(id, ZOOM_IN);
+      return;
+    }
+    const b = map.getBounds().pad(0.2);
+    const bounds = [
+      [b.getSouth(), b.getWest()],
+      [b.getNorth(), b.getEast()],
+    ];
+    controller = new AbortController();
+    setState(id, 'Cargando…');
+    try {
+      const response = await fetch(ignFeaturesUrl(layerName, bounds), { signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const items = parse(await response.json());
+      group.clearLayers();
+      for (const item of items) drawItem(item).addTo(group);
+      setState(id, items.length >= IGN_MAX_FEATURES ? `Hay más en pantalla: acercá el mapa para ver ${what} que faltan.` : '');
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      setState(id, 'El IGN no respondió. Se vuelve a pedir al mover el mapa.');
+    }
+  }
+
+  group.on('add', () => {
+    map.on('moveend', load);
+    load();
+  });
+  group.on('remove', () => {
+    map.off('moveend', load);
+    controller?.abort();
+    group.clearLayers();
+    setState(id, undefined);
+  });
+  return group;
 }
