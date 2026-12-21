@@ -1217,6 +1217,47 @@ body[data-view='map'] .list-panel {
   font-weight: 700;
 }
 
+/* IGN reference layers. */
+
+.facility-marker svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+}
+
+.key-facility svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.key-road {
+  display: inline-block;
+  width: 1.6rem;
+  border-top: 2px solid #3333cc;
+}
+
+.key-town {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #222;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.ign-state {
+  max-width: 14rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.popup-source {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
 /* On a phone the map panels shrink so the map stays visible. */
 @media (max-width: 56rem) {
   .map-legend {
@@ -1224,7 +1265,7 @@ body[data-view='map'] .list-panel {
     font-size: 0.72rem;
   }
 
-  .map-legend:not(.flood-panel) {
+  .map-legend:not(.flood-panel, .ign-key) {
     flex-direction: row;
     flex-wrap: wrap;
     gap: 0.15rem 0.5rem;
