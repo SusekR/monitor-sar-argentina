@@ -33,10 +33,13 @@
 
     <div class="layout">
       <main class="panel list-panel" id="list-panel">
-        <h2 class="section-title">Estaciones de los ríos, de peor a mejor</h2>
-        <p class="summary" id="summary" aria-live="polite"></p>
-        <ol class="stations" id="stations"></ol>
-        <p class="load-error" id="load-error" role="alert" hidden></p>
+        <div id="list-view">
+          <h2 class="section-title">Estaciones de los ríos, de peor a mejor</h2>
+          <p class="summary" id="summary" aria-live="polite"></p>
+          <ol class="stations" id="stations"></ol>
+          <p class="load-error" id="load-error" role="alert" hidden></p>
+        </div>
+        <article class="detail" id="detail" aria-labelledby="detail-title" hidden></article>
 
         <footer class="sources">
           <p>

@@ -64,7 +64,13 @@ export function createStationMap(element, { onSelect }) {
   return {
     update,
     select,
-    resize: () => map.invalidateSize(),
+    // After the map was hidden (phone list view) its size and any open popup
+    // must be measured again.
+    resize: () => {
+      map.invalidateSize();
+      const marker = markers.get(selectedId);
+      if (marker?.isPopupOpen()) marker.getPopup().update();
+    },
   };
 }
 
@@ -99,5 +105,6 @@ function popupHtml(station, now) {
       }
       ${trendHtml(station)}
       ${isReadingOld(reading, now) ? `<span class="old-tag">${clockIcon} Dato viejo</span>` : ''}
+      <button type="button" class="popup-detail" data-action="open-detail" data-id="${station.id}">Ver detalle</button>
     </div>`;
 }
