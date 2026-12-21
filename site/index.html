@@ -6,13 +6,21 @@
     <meta name="theme-color" content="#ffffff" />
     <meta name="robots" content="noindex" />
     <title>Monitor SAR</title>
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="styles.css" />
+    <script src="vendor/leaflet/leaflet.js" defer></script>
     <script type="module" src="app.js"></script>
   </head>
-  <body>
+  <body data-view="list">
     <header class="top">
-      <h1>Monitor SAR</h1>
-      <p class="collected" id="collected">Cargando datos…</p>
+      <div class="top-title">
+        <h1>Monitor SAR</h1>
+        <p class="collected" id="collected">Cargando datos…</p>
+      </div>
+      <nav class="view-switch" aria-label="Vista">
+        <button type="button" data-view="list" aria-pressed="true">Lista</button>
+        <button type="button" data-view="map" aria-pressed="false">Mapa</button>
+      </nav>
     </header>
 
     <p class="notice" role="note">
@@ -20,24 +28,31 @@
       Que un río alcance el nivel de evacuación de INA no es una orden de evacuación.
     </p>
 
-    <main>
-      <h2 class="section-title">Estaciones de los ríos, de peor a mejor</h2>
-      <p class="summary" id="summary" aria-live="polite"></p>
-      <ol class="stations" id="stations"></ol>
-      <p class="load-error" id="load-error" role="alert" hidden></p>
-    </main>
+    <div class="layout">
+      <main class="panel list-panel" id="list-panel">
+        <h2 class="section-title">Estaciones de los ríos, de peor a mejor</h2>
+        <p class="summary" id="summary" aria-live="polite"></p>
+        <ol class="stations" id="stations"></ol>
+        <p class="load-error" id="load-error" role="alert" hidden></p>
 
-    <footer class="sources">
-      <p>
-        <strong>Fuente:</strong> Instituto Nacional del Agua (INA), alturas de la red de escalas de
-        Prefectura Naval Argentina, con los niveles de alerta y de evacuación que publica INA para
-        cada estación.
-        <a href="https://alerta.ina.gob.ar/">alerta.ina.gob.ar</a>
-      </p>
-      <p>
-        Cada altura se mide desde el cero propio de su estación: las alturas de dos estaciones no se
-        pueden comparar entre sí. Las horas son de Argentina.
-      </p>
-    </footer>
+        <footer class="sources">
+          <p>
+            <strong>Fuente:</strong> Instituto Nacional del Agua (INA), alturas de la red de escalas de
+            Prefectura Naval Argentina, con los niveles de alerta y de evacuación que publica INA para
+            cada estación.
+            <a href="https://alerta.ina.gob.ar/">alerta.ina.gob.ar</a>
+          </p>
+          <p>
+            Cada altura se mide desde el cero propio de su estación: las alturas de dos estaciones no
+            se pueden comparar entre sí. Las horas son de Argentina.
+          </p>
+          <p>Mapa base: © colaboradores de OpenStreetMap.</p>
+        </footer>
+      </main>
+
+      <section class="panel map-panel" id="map-panel" aria-label="Mapa del corredor">
+        <div id="map" class="map"></div>
+      </section>
+    </div>
   </body>
 </html>
