@@ -3,16 +3,20 @@ import { rankStations } from './lib/ranking.js';
 import { formatMetres, formatDataAge, formatArgentineTime } from './lib/format.js';
 import { statusIcon } from './lib/icons.js';
 import { riverName, provinceName } from './lib/names.js';
+import { escapeHtml } from './lib/html.js';
+import { createStationMap } from './map.js';
 
 const SNAPSHOT_URL = 'data/snapshot.json';
 const RERENDER_EVERY_MS = 60 * 1000;
+// Below this width the list and the map cannot sit side by side.
+const SIDE_BY_SIDE = window.matchMedia('(min-width: 56rem)');
 
 const $ = (id) => document.getElementById(id);
 
-const escapeHtml = (text) =>
-  String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
 let snapshot = null;
+let selectedId = null;
+
+const stationMap = createStationMap($('map'), { onSelect: (id) => select(id, 'map') });
 
 async function loadSnapshot() {
   try {
@@ -26,7 +30,8 @@ async function loadSnapshot() {
     if (!snapshot) {
       $('collected').textContent = 'Sin datos';
       const box = $('load-error');
-      box.textContent = 'No se pudieron cargar los datos. Revisá la conexión y volvé a abrir la página.';
+      box.textContent =
+        'No se pudieron cargar los datos. Revisá la conexión y volvé a abrir la página.';
       box.hidden = false;
     }
   }
@@ -39,6 +44,8 @@ function render(now = Date.now()) {
   const ranked = rankStations(snapshot.stations);
   $('summary').innerHTML = renderSummary(ranked);
   $('stations').innerHTML = ranked.map((station) => renderStation(station, now)).join('');
+  stationMap.update(ranked, now);
+  if (selectedId !== null) highlightInList(selectedId, { scroll: false });
 }
 
 function renderSummary(stations) {
@@ -55,39 +62,97 @@ function renderSummary(stations) {
     .join('');
 }
 
+function levelsText(station) {
+  if (hasLevels(station)) {
+    return `Alerta ${formatMetres(station.alertLevel)} · Evacuación ${formatMetres(station.evacuationLevel)}`;
+  }
+  return [
+    'INA no publica niveles completos para esta estación',
+    station.alertLevel != null ? `Alerta ${formatMetres(station.alertLevel)}` : null,
+    station.evacuationLevel != null ? `Evacuación ${formatMetres(station.evacuationLevel)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function renderStation(station, now) {
   const status = stationStatus(station);
-  const place = [riverName(station.river), provinceName(station.province)].filter(Boolean).join(' · ');
+  const place = [riverName(station.river), provinceName(station.province)]
+    .filter(Boolean)
+    .join(' · ');
   const reading = station.reading;
   const age = reading ? formatDataAge(now - Date.parse(reading.observedAt)) : null;
-  const levels = hasLevels(station)
-    ? `Alerta ${formatMetres(station.alertLevel)} · Evacuación ${formatMetres(station.evacuationLevel)}`
-    : [
-        'INA no publica niveles completos para esta estación',
-        station.alertLevel != null ? `Alerta ${formatMetres(station.alertLevel)}` : null,
-        station.evacuationLevel != null ? `Evacuación ${formatMetres(station.evacuationLevel)}` : null,
-      ]
-        .filter(Boolean)
-        .join(' · ');
 
   return `
-    <li class="station status-${status}">
-      <span class="badge">${statusIcon(status)}<span>${escapeHtml(statusLabel(station))}</span></span>
-      <div class="station-main">
-        <h3 class="station-name">${escapeHtml(station.name)}</h3>
-        <p class="station-place">${escapeHtml(place)}</p>
-      </div>
-      <div class="station-reading">
-        ${
-          reading
-            ? `<strong class="height">${formatMetres(reading.height)}</strong>
-               <span class="age" title="Observado el ${formatArgentineTime(reading.observedAt)}">${age}</span>`
-            : '<strong class="height">—</strong><span class="age">sin lectura reciente</span>'
-        }
-      </div>
-      <p class="station-levels">${escapeHtml(levels)}</p>
+    <li class="station status-${status}" data-id="${station.id}">
+      <button type="button" class="station-button" data-id="${station.id}">
+        <span class="badge">${statusIcon(status)}<span>${escapeHtml(statusLabel(station))}</span></span>
+        <span class="station-main">
+          <span class="station-name">${escapeHtml(station.name)}</span>
+          <span class="station-place">${escapeHtml(place)}</span>
+        </span>
+        <span class="station-reading">
+          ${
+            reading
+              ? `<strong class="height">${formatMetres(reading.height)}</strong>
+                 <span class="age" title="Observado el ${formatArgentineTime(reading.observedAt)}">${age}</span>`
+              : '<strong class="height">—</strong><span class="age">sin lectura reciente</span>'
+          }
+        </span>
+        <span class="station-levels">${escapeHtml(levelsText(station))}</span>
+      </button>
     </li>`;
 }
+
+// Choosing a Station in the list shows it on the map; choosing a marker
+// highlights it in the list.
+function select(id, from) {
+  selectedId = id;
+  highlightInList(id, { scroll: from === 'map' });
+  if (from === 'list') {
+    if (!SIDE_BY_SIDE.matches) setView('map');
+    stationMap.select(id, { pan: true });
+  } else {
+    stationMap.select(id);
+  }
+}
+
+function highlightInList(id, { scroll }) {
+  for (const row of document.querySelectorAll('.station.is-selected')) {
+    row.classList.remove('is-selected');
+    row.querySelector('button').removeAttribute('aria-current');
+  }
+  const row = document.querySelector(`.station[data-id="${id}"]`);
+  if (!row) return;
+  row.classList.add('is-selected');
+  row.querySelector('button').setAttribute('aria-current', 'true');
+  if (scroll && SIDE_BY_SIDE.matches) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// One control switches between list and map on a phone.
+function setView(view) {
+  document.body.dataset.view = view;
+  for (const button of document.querySelectorAll('.view-switch button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  }
+  if (view === 'map') stationMap.resize();
+  if (view === 'list' && selectedId !== null) {
+    const row = document.querySelector(`.station[data-id="${selectedId}"]`);
+    row?.scrollIntoView({ block: 'center' });
+  }
+}
+
+$('stations').addEventListener('click', (event) => {
+  const button = event.target.closest('.station-button');
+  if (button) select(Number(button.dataset.id), 'list');
+});
+
+document.querySelector('.view-switch').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-view]');
+  if (button) setView(button.dataset.view);
+});
+
+SIDE_BY_SIDE.addEventListener('change', () => stationMap.resize());
 
 loadSnapshot();
 setInterval(() => render(), RERENDER_EVERY_MS);
