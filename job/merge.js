@@ -5,16 +5,18 @@
 // Returns null when no source has anything to show: a run that fails
 // completely must not replace the published Snapshot.
 
-// Which Snapshot keys each source owns, and its name on screen.
+// Which Snapshot keys each source owns, its name on screen, and what an
+// empty value of each key looks like.
 export const SOURCES = {
-  ina: { name: 'INA', keys: ['stations'] },
+  ina: { name: 'INA', keys: ['stations'], empty: () => [] },
+  inaForecast: { name: 'Pronósticos de INA', keys: ['forecasts'], empty: () => ({}) },
 };
 
 export function mergeSnapshot({ previous, results, collectedAt }) {
   const snapshot = { collectedAt, sources: {} };
   let anyData = false;
 
-  for (const [id, { name, keys }] of Object.entries(SOURCES)) {
+  for (const [id, { name, keys, empty }] of Object.entries(SOURCES)) {
     const result = results[id];
     if (result?.ok) {
       for (const key of keys) snapshot[key] = result.data[key];
@@ -27,7 +29,7 @@ export function mergeSnapshot({ previous, results, collectedAt }) {
     // Snapshots written before this rule existed carry readAt instead of lastGoodAt.
     const lastGoodAt = before?.lastGoodAt ?? before?.readAt ?? null;
     const hasPrevious = Boolean(lastGoodAt) && keys.every((key) => previous[key] !== undefined);
-    for (const key of keys) snapshot[key] = hasPrevious ? previous[key] : [];
+    for (const key of keys) snapshot[key] = hasPrevious ? previous[key] : empty();
     snapshot.sources[id] = {
       name,
       ok: false,

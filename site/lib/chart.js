@@ -94,14 +94,19 @@ export function stationChart({ readings = [], alertLevel, evacuationLevel, now, 
     );
   }
 
-  // Days.
-  for (const t of argentineMidnights(timeDomain)) {
+  // Days: a line for each, a label every few days so labels never touch.
+  const perDay = (PLOT_W * DAY) / (timeDomain[1] - timeDomain[0]);
+  const labelEvery = Math.max(1, Math.ceil(36 / perDay));
+  argentineMidnights(timeDomain).forEach((t, i, days) => {
     const xx = x(t).toFixed(1);
     parts.push(
       `<line class="grid grid-day" x1="${xx}" x2="${xx}" y1="${MARGIN.top}" y2="${HEIGHT - MARGIN.bottom}"/>`,
-      `<text class="tick" x="${xx}" y="${HEIGHT - 6}" text-anchor="middle">${dayLabel(t)}</text>`,
     );
-  }
+    // Count back from the last day so the most recent dates are labelled.
+    if ((days.length - 1 - i) % labelEvery === 0) {
+      parts.push(`<text class="tick tick-day" x="${xx}" y="${HEIGHT - 6}" text-anchor="middle">${dayLabel(t)}</text>`);
+    }
+  });
   parts.push(
     `<text class="tick unit" x="${MARGIN.left - 5}" y="${MARGIN.top - 5}" text-anchor="end">m</text>`,
   );
@@ -152,4 +157,48 @@ export function stationChart({ readings = [], alertLevel, evacuationLevel, now, 
     parts.join('') +
     '</svg>'
   );
+}
+
+// A River forecast as a chart layer: the band from the low to the high
+// estimate, and the middle estimate as a dotted line with hollow points.
+export function forecastLayer(forecast) {
+  const points = forecast.points.map(([at, low, middle, high]) => [Date.parse(at), low, middle, high]);
+  return {
+    heights: points.flatMap(([, low, , high]) => [low, high]),
+    until: points.at(-1)[0],
+    draw: ({ x, y }) => {
+      const top = points.map(([t, , , high]) => `${x(t).toFixed(1)},${y(high).toFixed(1)}`);
+      const bottom = points
+        .slice()
+        .reverse()
+        .map(([t, low]) => `${x(t).toFixed(1)},${y(low).toFixed(1)}`);
+      const middle = points
+        .map(([t, , m], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)},${y(m).toFixed(1)}`)
+        .join('');
+      const dots =
+        points.length <= 40
+          ? points
+              .map(([t, , m]) => `<circle class="forecast-point" cx="${x(t).toFixed(1)}" cy="${y(m).toFixed(1)}" r="3"/>`)
+              .join('')
+          : '';
+      return (
+        `<polygon class="forecast-band" points="${[...top, ...bottom].join(' ')}"/>` +
+        `<path class="forecast-middle" d="${middle}" stroke-dasharray="2 3"/>` +
+        dots
+      );
+    },
+  };
+}
+
+// A vertical line at now, once the chart runs into the future.
+export function nowLayer(now) {
+  return {
+    draw: ({ x }) => {
+      const xx = x(now).toFixed(1);
+      return (
+        `<line class="now-line" x1="${xx}" x2="${xx}" y1="${MARGIN.top}" y2="${HEIGHT - MARGIN.bottom}"/>` +
+        `<text class="now-label" x="${xx}" y="${MARGIN.top - 4}" text-anchor="middle">hoy</text>`
+      );
+    },
+  };
 }

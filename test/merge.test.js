@@ -75,3 +75,30 @@ test('a previous Snapshot from before this rule still counts as last good data',
   assert.equal(snapshot.sources.ina.lastGoodAt, T0);
   assert.deepEqual(snapshot.stations, stations(3.3));
 });
+
+test('each source keeps its own data: forecasts survive when only stations are read', () => {
+  const forecasts = { 19: { issuedAt: T0, points: [] } };
+  const first = mergeSnapshot({
+    previous: null,
+    results: { ina: good(3.3), inaForecast: { ok: true, data: { forecasts } } },
+    collectedAt: T0,
+  });
+  const second = mergeSnapshot({
+    previous: first,
+    results: { ina: good(3.5), inaForecast: failed },
+    collectedAt: T1,
+  });
+  assert.deepEqual(second.forecasts, forecasts);
+  assert.equal(second.sources.inaForecast.ok, false);
+  assert.deepEqual(second.stations, stations(3.5));
+});
+
+test('a source with nothing to fall back on is empty, in its own shape', () => {
+  const snapshot = mergeSnapshot({
+    previous: null,
+    results: { ina: good(3.3), inaForecast: failed },
+    collectedAt: T0,
+  });
+  assert.deepEqual(snapshot.forecasts, {});
+  assert.equal(snapshot.sources.inaForecast.lastGoodAt, null);
+});

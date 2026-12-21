@@ -5,6 +5,7 @@ import {
   formatDataAge,
   formatArgentineTime,
   formatTrend,
+  formatForecastMark,
 } from '../site/lib/format.js';
 
 const MIN = 60 * 1000;
@@ -69,4 +70,15 @@ test('a steady Trend is a level arrow', () => {
 
 test('no Trend shows nothing', () => {
   assert.equal(formatTrend(null), null);
+});
+
+test('the "forecast to exceed" mark names the level and the day', () => {
+  assert.equal(
+    formatForecastMark({ level: 'evacuation', date: '2026-12-22T03:00:00.000Z', height: 8.18 }),
+    'Pronóstico: superará evacuación el 22/12',
+  );
+  assert.equal(
+    formatForecastMark({ level: 'alert', date: '2026-12-29T03:00:00.000Z', height: 6.6 }),
+    'Pronóstico: superará alerta el 29/12',
+  );
 });

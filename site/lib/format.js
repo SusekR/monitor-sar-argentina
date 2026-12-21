@@ -50,3 +50,10 @@ export function formatTrend(trend) {
   }
   return { arrow: '→', text: 'sin cambio en 24 h', spoken: 'sin cambio en 24 horas' };
 }
+
+// The "forecast to exceed" mark: "Pronóstico: superará evacuación el 22/12".
+export function formatForecastMark(mark) {
+  const level = mark.level === 'evacuation' ? 'evacuación' : 'alerta';
+  const day = formatArgentineTime(mark.date).split(' ')[0];
+  return `Pronóstico: superará ${level} el ${day}`;
+}

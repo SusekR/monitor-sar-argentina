@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chartScales, stationChart } from '../site/lib/chart.js';
+import { chartScales, stationChart, forecastLayer, nowLayer } from '../site/lib/chart.js';
 
 const NOW = Date.parse('2026-12-21T22:00:00.000Z');
 const H = 60 * 60 * 1000;
@@ -69,4 +69,49 @@ test('a chart with nothing to measure has no height scale', () => {
   const svg = stationChart({ readings: [], alertLevel: null, evacuationLevel: null, now: NOW });
   assert.doesNotMatch(svg, /class="tick" x="35"/);
   assert.doesNotMatch(svg, />-0</);
+});
+
+const forecast = {
+  issuedAt: '2026-12-21T03:00:00.000Z',
+  points: [
+    ['2026-12-22T03:00:00.000Z', 6.1, 6.4, 6.7],
+    ['2026-12-25T03:00:00.000Z', 6.5, 7.2, 7.9],
+  ],
+};
+
+test('a River forecast is drawn after the Readings as a band and a middle line', () => {
+  const svg = stationChart({
+    readings,
+    alertLevel: 6,
+    evacuationLevel: 6.5,
+    now: NOW,
+    layers: [forecastLayer(forecast), nowLayer(NOW)],
+  });
+  assert.match(svg, /class="forecast-band"/);
+  assert.match(svg, /class="forecast-middle"/);
+  assert.equal(svg.match(/class="forecast-point"/g).length, 2);
+  assert.match(svg, />hoy</);
+});
+
+test('the chart runs on to the end of the forecast and takes in its high estimate', () => {
+  const { timeDomain, heightDomain } = chartScales({
+    readings,
+    alertLevel: 6,
+    evacuationLevel: 6.5,
+    now: NOW,
+    until: Date.parse('2026-12-25T03:00:00.000Z'),
+    extraHeights: [7.9],
+  });
+  assert.equal(timeDomain[1], Date.parse('2026-12-25T03:00:00.000Z'));
+  assert.ok(heightDomain[1] >= 7.9);
+});
+
+test('day labels stay apart when a forecast stretches the chart', () => {
+  const long = {
+    issuedAt: '2026-12-21T03:00:00.000Z',
+    points: [['2027-01-02T03:00:00.000Z', 6, 6.2, 6.4]],
+  };
+  const svg = stationChart({ readings, alertLevel: 6, evacuationLevel: 6.5, now: NOW, layers: [forecastLayer(long)] });
+  const xs = [...svg.matchAll(/class="tick tick-day" x="([\d.]+)"/g)].map((m) => Number(m[1]));
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] >= 34, `${xs[i - 1]} → ${xs[i]}`);
 });

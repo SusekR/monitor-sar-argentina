@@ -8,6 +8,7 @@ import { riverName, provinceName } from './lib/names.js';
 import { escapeHtml } from './lib/html.js';
 import { createStationMap } from './map.js';
 import { renderDetail } from './detail.js';
+import { forecastMarkHtml } from './lib/forecast-html.js';
 
 const SNAPSHOT_URL = 'data/snapshot.json';
 const RERENDER_EVERY_MS = 60 * 1000;
@@ -27,6 +28,8 @@ async function loadSnapshot() {
     const response = await fetch(SNAPSHOT_URL, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     snapshot = await response.json();
+    // Each Station carries its River forecast, when INA publishes one.
+    for (const station of snapshot.stations) station.forecast = snapshot.forecasts?.[station.id] ?? null;
     $('load-error').hidden = true;
     render();
     openDetailFromAddress();
@@ -142,6 +145,7 @@ function renderStation(station, now) {
               : '<strong class="height">—</strong><span class="age">sin lectura reciente</span>'
           }
         </span>
+        ${forecastMarkHtml(station, now) ? `<span class="station-forecast">${forecastMarkHtml(station, now)}</span>` : ''}
         <span class="station-levels">${escapeHtml(levelsText(station))}</span>
       </button>
     </li>`;
