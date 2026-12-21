@@ -59,6 +59,7 @@ function render(now = Date.now()) {
   stationMap.update(ranked, now);
   stationMap.setFloodDays(snapshot.floodDays);
   stationMap.setRadarPasses(snapshot.radarPasses);
+  stationMap.setRain(snapshot.rain);
   renderNoticesSection(now);
   if (selectedId !== null) highlightInList(selectedId, { scroll: false });
   if (detailId !== null) renderDetailOf(detailId, now);

@@ -16,6 +16,8 @@ import { FORECAST_URL, parseForecasts } from './ina-forecast.js';
 import { SMN_FEEDS, parseRss, parseCap, selectNotices } from './smn.js';
 import { CONAE_CAPABILITIES, parseFloodDays } from './conae.js';
 import { footprintsUrl, parsePass, passDates } from './gfm.js';
+import { RAIN_META_URL, RAIN_STEP, parseRain, rainGrid, rainUrl } from './rain.js';
+import { CORRIDOR_BOUNDS } from '../site/lib/corridor.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 // Readings are asked for this far back; a Station with nothing newer has no data.
@@ -89,12 +91,24 @@ async function collectGfm(now) {
   return { radarPasses: answers.map((json, i) => parsePass(json, days[i])).filter(Boolean) };
 }
 
+// Rain totals for the next 24, 48 and 72 hours on a grid over the Corridor,
+// one request for all 130 points.
+async function collectRain(now) {
+  const points = rainGrid(CORRIDOR_BOUNDS, RAIN_STEP);
+  const [forecast, meta] = await Promise.all([
+    fetchJson(rainUrl(points)),
+    fetchJson(RAIN_META_URL).catch(() => null), // the run time is a label; rain without it still shows
+  ]);
+  return { rain: parseRain(forecast, { points, meta, now }) };
+}
+
 // Each source's collector. A failure in one never stops the others.
 const COLLECTORS = {
   conae: collectConae,
   gfm: collectGfm,
   ina: collectIna,
   inaForecast: collectInaForecasts,
+  openMeteo: collectRain,
   smn: collectSmn,
 };
 

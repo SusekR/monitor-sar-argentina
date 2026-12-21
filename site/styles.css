@@ -1057,6 +1057,10 @@ body[data-view='map'] .list-panel {
   border: 2px solid var(--smn-line);
 }
 
+.leaflet-bottom.leaflet-left {
+  bottom: var(--credits-height, 0px);
+}
+
 .leaflet-control-layers-toggle {
   width: 44px !important;
   height: 44px !important;
@@ -1160,6 +1164,59 @@ body[data-view='map'] .list-panel {
   color: var(--ink-soft);
 }
 
+/* Rain forecast panel. */
+
+.rain-periods {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0.25rem 0;
+}
+
+.rain-periods button {
+  flex: 1;
+  min-height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rain-periods button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.rain-from {
+  font-weight: 700;
+}
+
+.rain-scale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.4rem;
+  margin: 0.2rem 0;
+}
+
+.rain-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.rain-swatch {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.8rem;
+  border: 1px solid #444;
+}
+
+.rain-unit {
+  font-weight: 700;
+}
+
 /* On a phone the map panels shrink so the map stays visible. */
 @media (max-width: 56rem) {
   .map-legend {
@@ -1211,5 +1268,17 @@ body[data-view='map'] .list-panel {
 
   .radar-about-key {
     display: block;
+  }
+
+  .rain-panel > strong {
+    display: block;
+  }
+
+  .rain-periods button {
+    min-height: 40px;
+  }
+
+  .rain-from {
+    display: none;
   }
 }
