@@ -1,5 +1,29 @@
 # monitor-sar-argentina
 
 Mapa operativo de inundaciones y clima severo para el Cuerpo Argentino de Rescate SAR.
+No es un servicio oficial.
 
-En definición: todavía no hay código.
+Página: https://susekr.github.io/monitor-sar-argentina/
+
+## Cómo funciona
+
+Una tarea de GitHub Actions corre cada hora ([`.github/workflows/snapshot.yml`](.github/workflows/snapshot.yml)):
+lee las fuentes públicas originales, escribe un único Snapshot en `site/data/snapshot.json` y publica
+la página con GitHub Pages. La página solo lee ese archivo.
+
+- `site/` — la página: HTML y JavaScript sin paso de compilación.
+- `site/lib/` — reglas compartidas por la página y la tarea horaria (estado de la estación, orden, formato).
+- `job/` — la tarea horaria y los lectores de cada fuente.
+- `test/` — pruebas, con copias guardadas de respuestas reales en `test/fixtures/`.
+
+Las palabras del dominio están en [GLOSSARY.md](GLOSSARY.md) y las decisiones en [docs/adr/](docs/adr/).
+
+## En la computadora
+
+Hace falta Node 22 o más nuevo. No hay dependencias que instalar.
+
+```bash
+npm test                 # pruebas
+npm run collect          # reúne un Snapshot en site/data/snapshot.json
+npm run serve            # sirve la página en http://localhost:8080/
+```
