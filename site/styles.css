@@ -929,6 +929,7 @@ h3 {
   position: fixed;
   z-index: 5;
   bottom: calc(1rem + env(safe-area-inset-bottom));
+  pointer-events: none;
   width: 3.25rem;
   height: 3.25rem;
   margin-left: -1.625rem;
