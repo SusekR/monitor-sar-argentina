@@ -20,7 +20,9 @@ How the page looks and why. Domain words are in [GLOSSARY.md](GLOSSARY.md).
 
 **Map.** Solid lines are countries and coasts, dotted lines are provinces and Brazilian states. Countries, provinces and cities are named in grey (`site/lib/places.js`), always under the Stations; a name that would touch a Station or another name is left out until there is room.
 
-**Motion.** It explains the water (`site/motion.js`): the measured river draws up to now; the two pushes run towards Zárate once, when the river comes into view; gauges fill when a group is opened; the list and the map move when their view changes. On the map a Station in Evacuation sends out a red pulse that spreads and fades to nothing, the one thing that loops, so it is found first; without motion it is a still disc. Nothing waits for it, figures never count up, and with reduced motion none of it runs.
+**Depth.** Three heights (`--rest`, `--lifted`, `--floating`): cards lie on the page, what is pressed lifts under the mouse, popups float. Zárate's panel and the water under the chart's line are gradients of their own colour, so a colour keeps its meaning.
+
+**Motion.** What is pressed answers, and the water moves. Low waves run along the foot of Zárate's panel, always at the same height, since they measure nothing. The first screen arrives in order, once, and the cards below come up as they are reached; they only move and never fade in, so a figure is there from the first frame. In `site/motion.js`: the measured river draws up to now, then INA's model; the two pushes run towards Zárate once, when the river comes into view; gauges fill when a group is opened; the list and the map move when their view changes. On the map a Station in Evacuation sends out a red pulse that spreads and fades to nothing, the one thing on the map that loops, so it is found first; without motion it is a still disc. Nothing waits for it, figures never count up, and with reduced motion none of it runs.
 
 **Components.** daisyUI, themed at the top of `site/styles.css`. The SAR logo (`site/logo-sar.png`, from sar-argentina.org.ar) goes on white. Nothing else may look official (ADR 0008).
 
