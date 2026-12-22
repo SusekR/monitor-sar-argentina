@@ -905,11 +905,11 @@ h3 {
   width: 2.25rem;
   height: 2.25rem;
   margin-left: -1.125rem;
-  border: 1px solid var(--color-base-300);
+  border: 2px solid #fff;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.92);
-  box-shadow: var(--rest);
-  color: var(--color-primary);
+  background: var(--color-primary);
+  box-shadow: var(--floating);
+  color: var(--color-primary-content);
   cursor: pointer;
 }
 
@@ -928,7 +928,15 @@ h3 {
 .page-more {
   position: fixed;
   z-index: 5;
-  bottom: calc(0.9rem + env(safe-area-inset-bottom));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-left: -1.625rem;
+}
+
+.page-more svg {
+  width: 26px;
+  height: 26px;
 }
 
 .more-below[hidden] {
@@ -2094,6 +2102,15 @@ h3,
     animation: nudge 1.8s ease-in-out 4;
   }
 
+  /* It goes on until the page is scrolled, which takes the arrow away. */
+  .page-more {
+    animation: nudge 1.8s ease-in-out infinite;
+  }
+
+  .page-more svg {
+    animation: none;
+  }
+
   .map-card {
     animation: rise 260ms var(--ease);
   }
@@ -2127,7 +2144,7 @@ h3,
 
 @keyframes nudge {
   50% {
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
 }
 

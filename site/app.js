@@ -564,12 +564,12 @@ document.addEventListener('click', ({ target }) => {
 });
 
 // On a phone the first screen ends in the middle of the card, so an arrow says that the page
-// goes on. It leaves for good as soon as the person scrolls.
+// goes on, and leads to the map. It leaves for good as soon as the person scrolls.
 function hintMore() {
   const more = $('more');
   if (!more || scrollY > 0) return;
   more.hidden = false;
-  more.addEventListener('click', () => scrollBy({ top: innerHeight * 0.75 }));
+  more.addEventListener('click', () => document.querySelector('.map-section').scrollIntoView());
   addEventListener('scroll', () => (more.hidden = true), { once: true, passive: true });
 }
 
