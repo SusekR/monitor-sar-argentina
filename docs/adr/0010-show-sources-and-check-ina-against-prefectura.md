@@ -1,0 +1,13 @@
+# The page shows its sources and checks INA against Prefectura
+
+Anyone reading the Monitor must be able to see who publishes each figure and check it there. The section "De dónde salen los datos" says so for every part of the page, with a link to the source, its limits, and what the page works out itself (`site/sources.js`).
+
+INA republishes scales that Prefectura Naval reads, yet the two publish different levels for 11 of the 79 Stations we could match on 21 December 2026, Zárate among them. ADR 0004 stands: status uses INA's levels. Wherever Prefectura's differ, both are shown on the Station (the Focus card, the list and the map's popup) and in the section, with the status each would give. Prefectura's status takes its own latest height too: INA republishes most scales once a day, so Prefectura is often hours ahead. The Stations where that status is another one are named under the map's counts. Which ones to work with is for Cuerpo Argentino de Rescate SAR to decide.
+
+## Consequences
+
+- The hourly job also reads Prefectura's public table (`job/prefectura.js`). It is an HTML page and may change; if it cannot be read, the Snapshot still goes out with the differences in `job/last-comparison.js`, shown with their date.
+- INA leaves out Prefectura's id for four Stations; they are matched by hand in `job/prefectura.js`.
+- The job stops, and the last good Snapshot stays online, when INA answers with few Stations or few Readings.
+- A step in Zárate's sensor that no tide makes is told under its chart, with what INA's model gives for the same hour. The page does not say which is right.
+- For Zárate the job compares INA's sensor with Prefectura's height for the same hour, and INA's model with the sensor. The second is a fit to days already past, and the page says it is no proof of the forecast.
