@@ -1,0 +1,45 @@
+# Keeps the page updated every hour. GitHub's own schedule skips most hours, so this
+# workflow waits, starts the Snapshot, and then starts itself again.
+#
+# The wait is the 60-minute timer of the environment "cada-hora" (Settings > Environments):
+# no machine runs meanwhile. If the chain breaks, the schedule below or "Run workflow"
+# starts it again. To stop it, disable this workflow in the Actions tab.
+
+name: Hourly
+
+on:
+  schedule:
+    - cron: '43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+# One chain at a time: a second start waits its turn and replaces any other waiting one.
+concurrency:
+  group: hourly
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: cada-hora
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # Without the timer this would start itself over and over, so it stops instead.
+      - name: Check the timer
+        run: |
+          minutes=$(gh api "repos/$GH_REPO/environments/cada-hora" --jq '[.protection_rules[] | select(.type == "wait_timer") | .wait_timer] | first // 0')
+          echo "Timer: $minutes minutes"
+          test "$minutes" -ge 30
+
+      - name: Start the Snapshot
+        id: snapshot
+        continue-on-error: true
+        run: gh workflow run snapshot.yml --ref main
+
+      - name: Start the next wait
+        run: gh workflow run hourly.yml --ref main
