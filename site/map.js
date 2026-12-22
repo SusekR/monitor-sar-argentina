@@ -6,6 +6,7 @@ import { isOldReading } from './lib/age.js';
 import { statusIcon } from './lib/icons.js';
 import { FOCUS_IDS, UPSTREAM_IDS } from './lib/focus.js';
 import { PLACES } from './lib/places.js';
+import { rollHeights } from './motion.js';
 
 const L = window.L;
 const RIVER_VIEW = [[-24.9, -60.9], [-35.1, -53.6]];
@@ -17,6 +18,10 @@ const NEIGHBOURS = { Campana: 'right', 'San Fernando': 'bottom' };
 const ALL_NAMES_ZOOM = 5.5;
 const FAR_NAMES = ['Corrientes', 'Goya', 'Paraná', 'Rosario'];
 
+// Where the map may be dragged, and how much farther it may go to show a Station beside its card.
+const BOUNDS = [[-20, -68], [-40, -48]];
+const CARD_BOUNDS = [[-5, -80], [-55, -36]];
+
 const line = (color, weight, extra) => ({ color, weight, interactive: false, ...extra });
 
 export async function createMap(element, stations, describe) {
@@ -26,7 +31,7 @@ export async function createMap(element, stations, describe) {
     minZoom: 5,
     maxZoom: 12,
     zoomSnap: 0.25,
-    maxBounds: [[-20, -68], [-40, -48]],
+    maxBounds: BOUNDS,
   });
   L.control.zoom({ position: 'bottomleft', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(map);
   map.attributionControl.setPrefix(false).addAttribution('Natural Earth, GeoNames, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>');
@@ -45,9 +50,10 @@ export async function createMap(element, stations, describe) {
     pane.style.zIndex = level;
     pane.style.pointerEvents = 'none';
   }
-  show('focus');
+  show('river');
 
-  const markers = new Map(stations.map((station) => [station.id, addStation(map, station, describe)]));
+  const card = createCard(map, describe);
+  const markers = new Map(stations.map((station) => [station.id, addStation(map, station, card)]));
   nameFocus(map, stations);
   // After the names of the Stations, which come first where there is no room for both.
   namePlaces(map);
@@ -60,15 +66,96 @@ export async function createMap(element, stations, describe) {
     .catch((error) => console.error(error));
 
   return {
-    show: (view) => show(view, true),
+    show(view) {
+      card.close();
+      show(view, true);
+    },
     // Goes to one Station and opens what is said of it.
     open(id) {
       const marker = markers.get(id);
       if (!marker) return;
-      map.setView(marker.getLatLng(), Math.max(map.getZoom(), 8.5), { animate: false });
-      marker.openPopup();
+      card.open(stations.find((station) => station.id === id), marker, Math.max(map.getZoom(), 8.5));
     },
   };
+}
+
+// What is said of the chosen Station, always in the same corner of the map and whole, so its
+// close button never moves. The map moves instead, to keep the Station in sight beside it.
+function createCard(map, describe) {
+  const frame = map.getContainer();
+  const card = document.createElement('div');
+  card.className = 'map-card';
+  card.role = 'region';
+  card.tabIndex = -1;
+  card.hidden = true;
+  card.innerHTML = '<button type="button" class="map-close" aria-label="Cerrar" title="Cerrar"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button><div class="map-card-text"></div><button type="button" class="more-below" aria-label="Ver más abajo" hidden><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 5-5"/></svg></button>';
+  frame.append(card);
+  L.DomEvent.disableClickPropagation(card);
+  L.DomEvent.disableScrollPropagation(card);
+  const text = card.querySelector('.map-card-text');
+  // The arrow stays while there is something of the card still to be read.
+  const more = card.querySelector('.more-below');
+  const hint = () => (more.hidden = text.scrollHeight - text.clientHeight - text.scrollTop < 8);
+  text.addEventListener('scroll', hint, { passive: true });
+  more.addEventListener('click', () => text.scrollTo({ top: text.scrollHeight, behavior: 'smooth' }));
+  let chosen = null;
+
+  const mark = (marker, on) => {
+    marker.getElement().classList.toggle('map-chosen', on);
+    marker.setZIndexOffset(on ? 10000 : marker.options.restingZ);
+  };
+
+  const close = () => {
+    if (!chosen) return;
+    const back = card.contains(document.activeElement) ? chosen.getElement() : null;
+    mark(chosen, false);
+    chosen = null;
+    card.hidden = true;
+    back?.focus({ preventScroll: true });
+    map.setMaxBounds(BOUNDS);
+  };
+
+  // Above the card where it takes the whole width, at its left where it does not.
+  const reveal = (marker, animate) => {
+    const { x: width, y: height } = map.getSize();
+    const wide = card.offsetWidth > width * 0.6;
+    const free = wide ? [width, card.offsetTop] : [card.offsetLeft, height];
+    const at = map.latLngToContainerPoint(marker.getLatLng());
+    const [x, y] = [at.x, at.y].map((point, i) => {
+      const edge = Math.min(44, free[i] / 2);
+      return point - Math.min(Math.max(point, edge), free[i] - edge);
+    });
+    if (x || y) map.panBy([x, y], { animate });
+  };
+
+  const open = (station, marker, zoom) => {
+    if (chosen) mark(chosen, false);
+    chosen = marker;
+    mark(marker, true);
+    text.innerHTML = describe(station);
+    text.scrollTop = 0;
+    card.setAttribute('aria-label', station.name);
+    card.hidden = false;
+    hint();
+    map.stop();
+    map.setMaxBounds(CARD_BOUNDS);
+    if (zoom) map.setView(marker.getLatLng(), zoom, { animate: false });
+    reveal(marker, !zoom && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+    card.focus({ preventScroll: true });
+    // On a phone the foot of the map may still be below the screen.
+    card.scrollIntoView({ block: 'nearest' });
+    rollHeights(text.querySelectorAll('.facts b'));
+  };
+
+  card.firstChild.addEventListener('click', close);
+  frame.addEventListener('keydown', ({ key }) => key === 'Escape' && close());
+  map.on('click', close);
+  map.on('resize', () => {
+    if (!chosen) return;
+    hint();
+    reveal(chosen, false);
+  });
+  return { open, close };
 }
 
 function drawBase(map, { land, provinces, states, lakes, rivers, delta }) {
@@ -117,7 +204,7 @@ function namePlaces(map) {
   update();
 }
 
-function addStation(map, station, describe) {
+function addStation(map, station, card) {
   if (!station.position) return null;
   const status = stationStatus(station);
   const focus = FOCUS_IDS.includes(station.id);
@@ -131,7 +218,8 @@ function addStation(map, station, describe) {
   }
   // Wider than the circle it shows, so a finger can hit it.
   const size = 26;
-  return L.marker([station.position.lat, station.position.lon], {
+  const restingZ = focus ? 9000 : (STATUSES.length - STATUSES.indexOf(status)) * 1000;
+  const marker = L.marker([station.position.lat, station.position.lon], {
     icon: L.divIcon({
       className: `map-station status-${status}${focus ? ' map-focus' : ''}`,
       html: statusIcon(status),
@@ -139,10 +227,12 @@ function addStation(map, station, describe) {
     }),
     title: `${station.name}: ${statusLabel(station)}`,
     alt: `${station.name}: ${statusLabel(station)}`,
-    zIndexOffset: focus ? 9000 : (STATUSES.length - STATUSES.indexOf(status)) * 1000,
-  })
-    .bindPopup(() => describe(station), { maxWidth: Math.min(280, map.getSize().x - 70) })
-    .addTo(map);
+    zIndexOffset: restingZ,
+    restingZ,
+  }).addTo(map);
+  marker.on('click', () => card.open(station, marker));
+  marker.on('keypress', ({ originalEvent }) => originalEvent.key === 'Enter' && card.open(station, marker));
+  return marker;
 }
 
 const OFFSETS = { left: [-12, 0], right: [12, 0], bottom: [0, 12] };

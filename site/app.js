@@ -11,7 +11,7 @@ import { ZARATE, UPSTREAM_IDS, DOWNSTREAM_ID } from './lib/focus.js';
 import { atPrefectura } from './lib/prefectura.js';
 import { changeText, changeDirection, forecastDays, peakAhead } from './lib/trend.js';
 import { chart, chartHour } from './lib/chart.js';
-import { drawChart, runRiver, fillGauges, regroup } from './motion.js';
+import { drawWhenSeen, runRiver, fillGauges, regroup, rollHeights, rollWhenSeen } from './motion.js';
 import { createMap } from './map.js';
 import { renderSources } from './sources.js';
 import { LINKS } from './lib/links.js';
@@ -61,7 +61,9 @@ async function loadSnapshot() {
     $('load-error').hidden = true;
     ranked = rankStations(snapshot.stations);
     render();
-    drawChart(document.querySelector('.chart'));
+    document.body.classList.add('ready');
+    guideDown();
+    rollHeights(document.querySelectorAll('.town-now > strong, .town .facts b'));
     runRiver($('river'));
     showMap();
     $('sources').innerHTML = renderSources(snapshot);
@@ -87,6 +89,7 @@ function render(now = Date.now()) {
   $('focus').innerHTML = snapshot.focus.map((town) => renderFocus(town, now)).join('');
   $('next').innerHTML = snapshot.focus.map((town) => renderNext(town, now)).join('');
   $('next').hidden = false;
+  rollWhenSeen($('next').children);
   fitChart(now);
   renderComing();
   renderGroups(now);
@@ -190,7 +193,7 @@ function renderFocus(town, now) {
   const next = peakAhead(town.forecast, now);
   return `
     <article class="card town status-${stationStatus(station)}">
-      <header class="town-now">
+      <header class="town-now" style="--phase:${-(now % 36000)}ms">
         <div>
           <h2 class="card-title">${escapeHtml(station.name)}</h2>
           <span class="badge">${statusIcon(stationStatus(station))}${escapeHtml(statusLabel(station))}</span>
@@ -201,10 +204,10 @@ function renderFocus(town, now) {
       <div class="card-body">
         ${factList([
           ...stationFacts(station, now),
-          ...(next ? [['Máxima en próximas 24 h, según INA', `<b>${formatMetres(next.middle)}</b>, ${formatWhen(next.at, now)}`]] : []),
+          ...(next ? [['Máxima prevista en 24 h (INA)', `<b>${formatMetres(next.middle)}</b><br>${formatWhen(next.at, now)}`]] : []),
         ])}
         ${prefecturaNote(station, now)}
-        <h3>Altura medida y modelo de INA</h3>
+        <h3 id="chart-title">Altura medida y modelo de INA</h3>
         <div class="chart-box" id="chart-box"></div>
         ${chartKey(town)}
         <p class="other-levels"><a class="link link-primary" href="#fuentes">Ver fuentes</a></p>
@@ -238,17 +241,23 @@ function fitChart(now = Date.now()) {
     const hour = chartHour(subject, now, width, event.clientX - box.getBoundingClientRect().left);
     if (!hour) return;
     read.hidden = false;
+    box.classList.add('reading');
     read.innerHTML = [
       formatWhen(hour.at, now),
       hour.measured === null ? '' : `Medido <b>${formatMetres(hour.measured)}</b>`,
       hour.model === null ? '' : `Modelo de INA <b>${formatMetres(hour.model)}</b>`,
       hour.low === null || hour.high === null ? '' : `Rango ${plain(hour.low)} a ${formatMetres(hour.high)}`,
     ].filter(Boolean).map((text) => `<span>${text}</span>`).join('');
-    read.style.setProperty('--x', `${hour.x}px`);
-    read.style.setProperty('--y', `${hour.y}px`);
-    read.style.setProperty('--shift', `${(-100 * hour.x) / width}%`);
+    box.style.setProperty('--x', `${hour.x}px`);
+    box.style.setProperty('--y', `${hour.y}px`);
+    box.style.setProperty('--shift', `${(-100 * hour.x) / width}%`);
   };
-  box.onpointerleave = () => (read.hidden = true);
+  box.onpointerleave = () => {
+    read.hidden = true;
+    box.classList.remove('reading');
+  };
+  box.classList.remove('reading');
+  drawWhenSeen(box);
 }
 
 // Three tables side by side, each as its source publishes it. The page adds no reading of
@@ -553,6 +562,27 @@ document.addEventListener('click', ({ target }) => {
     map.open(Number(mapId));
   }
 });
+
+// On a phone an arrow leads from the figures to the chart and from the chart to the map. It
+// leaves once the map is in view: from there on the person needs no guide.
+function guideDown() {
+  const more = $('more');
+  const section = document.querySelector('.map-section');
+  if (!more || !section) return;
+  const top = (el) => el.getBoundingClientRect().top;
+  const chartAhead = () => $('chart-title') && top($('chart-title')) > 60;
+  const update = () => {
+    more.hidden = top(section) < innerHeight * 0.4;
+    more.setAttribute('aria-label', chartAhead() ? 'Bajar al gráfico' : 'Bajar al mapa');
+  };
+  more.onclick = () => (chartAhead() ? $('chart-title') : section).scrollIntoView();
+  if (!more.dataset.ready) {
+    more.dataset.ready = 'yes';
+    addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+  }
+  update();
+}
 
 let fitted = innerWidth;
 addEventListener('resize', () => {

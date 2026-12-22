@@ -1,6 +1,6 @@
 # The page opens on Zárate
 
-The group first uses the Monitor to watch Zárate, so it leads the page and the map opens on it. Every other Station is there to tell what is on its way. Campana was part of the Focus at first and was set aside to keep one subject. The map and the full list still cover the whole Corridor.
+The group first uses the Monitor to watch Zárate, so it leads the page. The map opens on every Station, at the group's request, and one button brings it to Zárate. Every other Station is there to tell what is on its way. Campana was part of the Focus at first and was set aside to keep one subject. The map and the full list still cover the whole Corridor.
 
 INA names two causes of flooding in the Delta: high flow coming down the Paraná, and the Río de la Plata rising with a sudestada, whose effect it finds at Zárate and further up (studies of 2017 and 2015, linked on the page). The page therefore shows three things beside the town: the Stations upstream, San Fernando on the Río de la Plata side, and the Rain forecast.
 

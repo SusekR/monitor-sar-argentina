@@ -1,5 +1,5 @@
-// Motion explains the water, never decorates: the measured river draws up
-// to now; the two pushes run towards Zárate; a gauge fills when its group is
+// Motion that needs figures or timing; the rest is in styles.css. The measured river draws up
+// to now, then what the model says; the two pushes run towards Zárate; a gauge fills when its group is
 // opened. Everything is visible without it: if the library fails, nothing waits.
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,9 +13,9 @@ async function play(steps) {
   library ??= import('./vendor/motion-mini.js').catch(() => null);
   const motion = await library;
   if (!motion) return;
-  for (const { on, to, duration, delay = 0 } of steps) {
+  for (const { on, to, duration, delay = 0, ease = EASE } of steps) {
     if (!on?.isConnected) continue;
-    const animation = motion.animate(on, to, { duration, delay, ease: EASE });
+    const animation = motion.animate(on, to, { duration, delay, ease });
     setTimeout(() => {
       animation.cancel();
       for (const property of Object.keys(to)) on.style[property] = '';
@@ -23,13 +23,42 @@ async function play(steps) {
   }
 }
 
-export function drawChart(svg) {
-  if (!svg) return;
-  const find = (name) => svg.querySelector(name);
-  play([
-    { on: find('.chart-line'), to: { strokeDasharray: ['0 1', '1 0'] }, duration: 0.8 },
-    { on: find('.chart-water'), to: { opacity: [0, 0.16] }, duration: 0.8 },
-  ]);
+// The page is drawn again every minute, so what was seen is remembered by its name and not by
+// its element.
+const seen = new Set();
+const watchers = new Map();
+function onceSeen(name, elements, threshold, act) {
+  watchers.get(name)?.disconnect();
+  const all = [...elements];
+  const watcher = new IntersectionObserver(
+    (entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        watcher.unobserve(target);
+        seen.add(name + all.indexOf(target));
+        act(target);
+      }
+    },
+    { threshold },
+  );
+  watchers.set(name, watcher);
+  all.forEach((element, i) => seen.has(name + i) || watcher.observe(element));
+}
+
+// From left to right, as time goes: the river up to its last height, then the model.
+export function drawWhenSeen(box) {
+  onceSeen('chart', [box], 0.35, () => {
+    const find = (name) => box.querySelector(name);
+    const across = { clipPath: ['inset(-9px 100% -9px -9px)', 'inset(-9px -9px -9px -9px)'] };
+    const ease = [0.45, 0, 0.2, 1];
+    play([
+      { on: find('.chart-line'), to: across, duration: 1.4, ease },
+      { on: find('.chart-water'), to: across, duration: 1.4, ease },
+      { on: find('.chart-dot'), to: { transform: ['scale(0)', 'scale(1.7)', 'scale(1)'] }, duration: 0.6, delay: 1.2 },
+      { on: find('.chart-model'), to: across, duration: 1.3, delay: 0.8, ease },
+      { on: find('.chart-range'), to: across, duration: 0.8, delay: 1.5, ease },
+    ]);
+  });
 }
 
 // Once, when the river comes into view.
@@ -61,6 +90,30 @@ export function fillGauges(group) {
       delay: i * 0.03,
     })),
   );
+}
+
+// The decimals of a height roll into place and the plain text comes back when they stop. The
+// metres stay still, so that no one glimpses a flood that is not there.
+export function rollHeights(elements) {
+  if (reduced.matches || document.hidden) return;
+  for (const element of elements) {
+    const text = element.textContent;
+    if (!/^\d+,\d+ m$/.test(text)) continue;
+    const [metres, decimals] = text.split(',');
+    element.innerHTML = `${metres},${decimals.replace(/\d/g, (digit) => {
+      const reel = Array.from({ length: 10 }, (_, i) => (Number(digit) + i) % 10).join('\n');
+      return `<span class="digit"><span data-reel="${reel}">${digit}</span></span>`;
+    })}`;
+    [...element.querySelectorAll('[data-reel]')].forEach((reel, i) => {
+      reel.animate({ transform: ['translateY(10lh)', 'none'] }, { duration: 800 + i * 250, easing: `cubic-bezier(${EASE})` });
+    });
+    setTimeout(() => (element.textContent = text), 1100);
+  }
+}
+
+// The cards further down roll theirs the first time each is seen.
+export function rollWhenSeen(cards) {
+  onceSeen('card', cards, 0.5, (card) => rollHeights(card.querySelectorAll('td b')));
 }
 
 export function regroup(groups) {

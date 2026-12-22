@@ -88,6 +88,7 @@ export function chart(town, now, width = 440) {
     : '';
   return `
     <svg class="chart" viewBox="0 0 ${width} ${l.height}" width="${width}" height="${l.height}" aria-hidden="true" focusable="false">
+      <defs><linearGradient id="water-depth" x2="0" y2="1"><stop class="water-top"/><stop class="water-foot" offset="1"/></linearGradient></defs>
       ${days.join('')}${metres.join('')}${range}
       <path class="chart-water" d="${path(seen)}L${x(last.at)} ${floor}L${x(seen[0].at)} ${floor}Z"/>
       ${present}
