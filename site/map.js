@@ -6,6 +6,7 @@ import { isOldReading } from './lib/age.js';
 import { statusIcon } from './lib/icons.js';
 import { FOCUS_IDS, UPSTREAM_IDS } from './lib/focus.js';
 import { PLACES } from './lib/places.js';
+import { rollHeights } from './motion.js';
 
 const L = window.L;
 const RIVER_VIEW = [[-24.9, -60.9], [-35.1, -53.6]];
@@ -29,6 +30,7 @@ export async function createMap(element, stations, describe) {
     maxBounds: [[-20, -68], [-40, -48]],
   });
   L.control.zoom({ position: 'bottomleft', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(map);
+  map.on('popupopen', ({ popup }) => rollHeights(popup.getElement().querySelectorAll('.facts b')));
   map.attributionControl.setPrefix(false).addAttribution('Natural Earth, GeoNames, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>');
   // The wheel scrolls the page until the map has been clicked.
   map.on('focus', () => map.scrollWheelZoom.enable()).on('blur', () => map.scrollWheelZoom.disable());

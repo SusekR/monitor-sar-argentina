@@ -513,6 +513,8 @@ h3 {
 }
 
 .chart-dot {
+  transform-box: fill-box;
+  transform-origin: center;
   fill: var(--water);
   stroke: var(--color-base-100);
   stroke-width: 2.5;
@@ -1859,6 +1861,27 @@ h3,
 
 .station:hover {
   --row: color-mix(in srgb, var(--color-primary) 4%, #fff);
+}
+
+/* A digit rolling into place, seen through a window one line high */
+.digit {
+  display: inline-block;
+  clip-path: inset(0 -0.5em);
+}
+
+.digit > span {
+  display: inline-block;
+  position: relative;
+}
+
+.digit > span::before {
+  content: attr(data-reel);
+  content: attr(data-reel) / '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  white-space: pre;
+  transform: translateX(-50%);
 }
 
 /* Motion: every rule of it lives here, so that with reduced motion none runs. */

@@ -11,7 +11,7 @@ import { ZARATE, UPSTREAM_IDS, DOWNSTREAM_ID } from './lib/focus.js';
 import { atPrefectura } from './lib/prefectura.js';
 import { changeText, changeDirection, forecastDays, peakAhead } from './lib/trend.js';
 import { chart, chartHour } from './lib/chart.js';
-import { drawChart, runRiver, fillGauges, regroup } from './motion.js';
+import { drawWhenSeen, runRiver, fillGauges, regroup, rollHeights, rollWhenSeen } from './motion.js';
 import { createMap } from './map.js';
 import { renderSources } from './sources.js';
 import { LINKS } from './lib/links.js';
@@ -62,7 +62,7 @@ async function loadSnapshot() {
     ranked = rankStations(snapshot.stations);
     render();
     document.body.classList.add('ready');
-    drawChart(document.querySelector('.chart'));
+    rollHeights(document.querySelectorAll('.town-now > strong, .town .facts b'));
     runRiver($('river'));
     showMap();
     $('sources').innerHTML = renderSources(snapshot);
@@ -88,6 +88,7 @@ function render(now = Date.now()) {
   $('focus').innerHTML = snapshot.focus.map((town) => renderFocus(town, now)).join('');
   $('next').innerHTML = snapshot.focus.map((town) => renderNext(town, now)).join('');
   $('next').hidden = false;
+  rollWhenSeen($('next').children);
   fitChart(now);
   renderComing();
   renderGroups(now);
@@ -255,6 +256,7 @@ function fitChart(now = Date.now()) {
     box.classList.remove('reading');
   };
   box.classList.remove('reading');
+  drawWhenSeen(box);
 }
 
 // Three tables side by side, each as its source publishes it. The page adds no reading of
