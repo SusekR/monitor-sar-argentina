@@ -4,7 +4,7 @@ import { formatMetres, formatDataAge, formatArgentineTime, formatDateTime, forma
 import { statusIcon } from './lib/icons.js';
 import { riverName, provinceName } from './lib/names.js';
 import { gauge, distanceToLevel } from './lib/gauge.js';
-import { isOldReading, isOldSnapshot } from './lib/age.js';
+import { isOldReading } from './lib/age.js';
 import { matchesSearch } from './lib/filter.js';
 import { groupStations } from './lib/groups.js';
 import { ZARATE, UPSTREAM_IDS, DOWNSTREAM_ID } from './lib/focus.js';
@@ -79,8 +79,7 @@ async function loadSnapshot() {
 
 function render(now = Date.now()) {
   if (!snapshot) return;
-  const old = isOldSnapshot(snapshot, now) ? ` ${oldBadge('Datos viejos')}` : '';
-  $('collected').innerHTML = `<span title="${formatDateTime(snapshot.collectedAt)}">Actualizado ${formatDataAge(now - Date.parse(snapshot.collectedAt))}</span>${old}`;
+  $('collected').innerHTML = `<span title="${formatDateTime(snapshot.collectedAt)}">Actualizado ${formatDataAge(now - Date.parse(snapshot.collectedAt))}</span>`;
   $('counts').innerHTML = renderCounts(ranked);
   const other = renderOtherState(ranked, now);
   $('other-state').innerHTML = other;
@@ -292,7 +291,7 @@ function forecastTable({ forecast }, now) {
     'forecast',
     'Pronóstico de altura',
     forecast ? `INA, emitido el ${formatArgentineTime(forecast.madeAt)}` : 'INA',
-    ['Día', 'Máxima', 'Hora', 'Banda de error'],
+    ['Día', 'Máxima', 'Hora', 'Rango posible'],
     rows,
   );
 }
