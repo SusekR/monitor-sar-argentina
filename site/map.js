@@ -88,11 +88,16 @@ function createCard(map, describe) {
   card.role = 'region';
   card.tabIndex = -1;
   card.hidden = true;
-  card.innerHTML = '<button type="button" class="map-close" aria-label="Cerrar" title="Cerrar"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button><div class="map-card-text"></div>';
+  card.innerHTML = '<button type="button" class="map-close" aria-label="Cerrar" title="Cerrar"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button><div class="map-card-text"></div><button type="button" class="more-below" aria-label="Ver más abajo" hidden><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 5-5"/></svg></button>';
   frame.append(card);
   L.DomEvent.disableClickPropagation(card);
   L.DomEvent.disableScrollPropagation(card);
-  const text = card.lastChild;
+  const text = card.querySelector('.map-card-text');
+  // The arrow stays while there is something of the card still to be read.
+  const more = card.querySelector('.more-below');
+  const hint = () => (more.hidden = text.scrollHeight - text.clientHeight - text.scrollTop < 8);
+  text.addEventListener('scroll', hint, { passive: true });
+  more.addEventListener('click', () => text.scrollTo({ top: text.scrollHeight, behavior: 'smooth' }));
   let chosen = null;
 
   const mark = (marker, on) => {
@@ -131,6 +136,7 @@ function createCard(map, describe) {
     text.scrollTop = 0;
     card.setAttribute('aria-label', station.name);
     card.hidden = false;
+    hint();
     map.stop();
     map.setMaxBounds(CARD_BOUNDS);
     if (zoom) map.setView(marker.getLatLng(), zoom, { animate: false });
@@ -144,7 +150,11 @@ function createCard(map, describe) {
   card.firstChild.addEventListener('click', close);
   frame.addEventListener('keydown', ({ key }) => key === 'Escape' && close());
   map.on('click', close);
-  map.on('resize', () => chosen && reveal(chosen, false));
+  map.on('resize', () => {
+    if (!chosen) return;
+    hint();
+    reveal(chosen, false);
+  });
   return { open, close };
 }
 

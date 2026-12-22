@@ -62,6 +62,7 @@ async function loadSnapshot() {
     ranked = rankStations(snapshot.stations);
     render();
     document.body.classList.add('ready');
+    hintMore();
     rollHeights(document.querySelectorAll('.town-now > strong, .town .facts b'));
     runRiver($('river'));
     showMap();
@@ -561,6 +562,16 @@ document.addEventListener('click', ({ target }) => {
     map.open(Number(mapId));
   }
 });
+
+// On a phone the first screen ends in the middle of the card, so an arrow says that the page
+// goes on. It leaves for good as soon as the person scrolls.
+function hintMore() {
+  const more = $('more');
+  if (!more || scrollY > 0) return;
+  more.hidden = false;
+  more.addEventListener('click', () => scrollBy({ top: innerHeight * 0.75 }));
+  addEventListener('scroll', () => (more.hidden = true), { once: true, passive: true });
+}
 
 let fitted = innerWidth;
 addEventListener('resize', () => {
