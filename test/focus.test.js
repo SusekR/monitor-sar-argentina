@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addChanges, buildForecast, changeOver, checkComplete, checkSensor, notAhead, peakOver, readSensor, withSensor } from '../job/ina.js';
 import { MODELS, buildRain } from '../job/rain.js';
-import { changeText, forecastDays, suddenJump } from '../site/lib/trend.js';
+import { changeText, forecastDays, peakAhead } from '../site/lib/trend.js';
 import { chart, chartHour } from '../site/lib/chart.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -101,6 +101,7 @@ test('a River forecast keeps only what is ahead, in either of INA vocabularies',
   assert.equal(forecast.expectedNow, null);
   assert.equal(buildForecast(run, now, at('2026-12-21T11:00:00Z')).expectedNow, 9);
   assert.equal(buildForecast({ series: [] }, now), null);
+  assert.deepEqual(forecast.past, [[at('2026-12-21T11:00:00Z') / 1000, 9]]);
 });
 
 test('rain keeps the lowest and highest model, and is null when hours are missing', () => {
@@ -142,15 +143,27 @@ test('the chart draws with and without levels, and not without history', () => {
 
 test('the chart reads the nearest measured hour', () => {
   const town = { history: [[at('2026-12-20T12:00:00Z') / 1000, 1], [now / 1000, 0.7]], alertLevel: 2, evacuationLevel: 2.2 };
-  assert.equal(chartHour(town, now, 400, 400).height, 0.7);
-  assert.equal(chartHour(town, now, 400, 10).height, 1);
+  assert.equal(chartHour(town, now, 400, 400).measured, 0.7);
+  assert.equal(chartHour(town, now, 400, 10).measured, 1);
   assert.equal(chartHour({ ...town, history: [] }, now, 400, 10), null);
 });
 
-test('a change too steep for the river is reported, the tide and gaps are not', () => {
-  const hour = (h) => now / 1000 - h * 3600;
-  assert.deepEqual(suddenJump([[hour(3), 1.02], [hour(2), 0.64], [hour(1), 0.63]], now), { at: hour(2) * 1000, change: -0.38 });
-  assert.equal(suddenJump([[hour(2), 1], [hour(1), 1.21]], now), null);
-  assert.equal(suddenJump([[hour(8), 1], [hour(1), 1.6]], now), null);
-  assert.equal(suddenJump([[hour(190), 1], [hour(189), 1.6], [hour(1), 1.6]], now), null);
+test('the chart adds the model and its range, and reads each at its hour', () => {
+  const s = (hours) => (now + hours * HOUR) / 1000;
+  const iso = (hours) => new Date(now + hours * HOUR).toISOString();
+  const town = {
+    history: [[s(-3), 1.02], [s(-2), 0.64], [s(-1), 0.63]],
+    forecast: { past: [[s(-2), 1.1]], points: [{ at: iso(1), low: 1, middle: 1.3, high: 2.3 }, { at: iso(30), low: 1, middle: 1.7, high: 2.4 }] },
+    alertLevel: 2,
+    evacuationLevel: 2.2,
+  };
+  const svg = chart(town, now, 400);
+  for (const part of ['chart-model', 'chart-range', 'Ahora']) assert.ok(svg.includes(part), part);
+  assert.ok(!svg.includes('NaN'));
+  const both = [...Array(400).keys()].map((x) => chartHour(town, now, 400, x)).find((hour) => hour.measured !== null && hour.model !== null);
+  assert.deepEqual([both.measured, both.model], [0.64, 1.1]);
+  const last = chartHour(town, now, 400, 400);
+  assert.deepEqual([last.measured, last.model, last.low, last.high], [null, 1.7, 1, 2.4]);
+  assert.equal(peakAhead(town.forecast, now).middle, 1.3);
+  assert.equal(peakAhead(null, now), null);
 });

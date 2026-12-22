@@ -224,20 +224,6 @@ h3 {
   font-weight: 700;
 }
 
-.other-state,
-.sensor-note {
-  margin-top: 0.7rem;
-  font-size: var(--text-s);
-  color: var(--ink-soft);
-}
-
-.state .other-state:not([hidden]) {
-  display: grid;
-  gap: 0.4rem;
-  margin-top: 0.9rem;
-}
-
-.other-state b,
 .other-levels b {
   color: var(--color-base-content);
 }
@@ -277,12 +263,54 @@ h3 {
   }
 }
 
+/* How many Stations are in each status: the first line of the page, and the way to each list */
+
+.summary {
+  display: flex;
+  gap: 0.5rem;
+  padding-block: 1rem 0;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-field);
+  background: var(--color-base-100);
+  color: inherit;
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.count span {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+
+.count:hover {
+  border-color: var(--color-primary);
+}
+
+.count b {
+  font-size: var(--text-m);
+}
+
+.count .status-icon {
+  flex: none;
+  color: var(--status-dot);
+}
+
 /* The Focus town, what is expected there, and the map */
 
 .overview {
   display: grid;
   gap: 1.75rem;
-  padding-block: 1.75rem 1rem;
+  padding-block: 1rem;
 }
 
 .focus,
@@ -364,13 +392,7 @@ h3 {
 }
 
 .town-now p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.9rem;
-}
-
-.town-now p b {
+  font-weight: 700;
   font-size: var(--text-l);
 }
 
@@ -392,6 +414,43 @@ h3 {
 .chart {
   display: block;
   max-width: 100%;
+}
+
+.chart-model {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.chart-model {
+  stroke: var(--forecast);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.chart-range {
+  fill: var(--forecast);
+  opacity: 0.13;
+}
+
+.chart-now {
+  stroke: var(--color-base-content);
+  stroke-width: 1;
+}
+
+.chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-s);
+}
+
+.chart-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .chart text {
@@ -454,15 +513,17 @@ h3 {
 /* The hour under the finger or the mouse */
 .chart-read {
   position: absolute;
+  z-index: 1;
   inset: 0 auto auto 0;
-  padding: 0.15rem 0.55rem;
+  display: grid;
+  padding: 0.3rem 0.6rem;
   border-radius: var(--radius-field);
   background: var(--color-base-content);
   color: var(--color-base-100);
   font-size: var(--text-s);
   white-space: nowrap;
   pointer-events: none;
-  transform: translate(calc(var(--x) + var(--shift)), calc(var(--y) - 2.3rem));
+  transform: translate(calc(var(--x) + var(--shift)), calc(var(--y) - 100% - 0.7rem));
 }
 
 /* What is expected: three figures, each with its one line of context */
@@ -754,17 +815,30 @@ h3 {
   margin: 0;
 }
 
+/* At the right, clear of the zoom buttons. */
+.popup .btn {
+  justify-self: end;
+}
+
 .popup h3 {
   font-size: var(--text-l);
 }
 
-.popup dl {
+.facts {
   width: 100%;
-  margin: 0.4rem 0 0;
+  margin: 0;
   font-variant-numeric: tabular-nums;
 }
 
-.popup dl > div {
+.popup .facts {
+  margin-top: 0.4rem;
+}
+
+.town .facts > div:first-child {
+  border-top: 0;
+}
+
+.facts > div {
   display: flex;
   justify-content: space-between;
   gap: 1.5rem;
@@ -772,12 +846,13 @@ h3 {
   border-top: 1px solid var(--color-base-300);
 }
 
-.popup dt {
+.facts dt {
   color: var(--ink-soft);
 }
 
-.popup dd {
+.facts dd {
   margin: 0;
+  text-align: right;
 }
 
 /* What can make the Focus rise: two causes in words, then the river itself.
@@ -1164,6 +1239,26 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.chip {
+  height: 2.3rem;
+  padding-inline: 0.75rem;
+  font-size: var(--text-s);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip:not(.btn-primary) {
+  --btn-color: var(--color-base-100);
+  --btn-border: var(--color-neutral);
+}
+
 /* Stations */
 
 .stations {
@@ -1178,11 +1273,12 @@ h3 {
   grid-template-columns: 1fr auto;
   grid-template-areas:
     'main reading'
-    'status status'
-    'levels levels';
-  gap: 0.5rem 0.75rem;
+    'levels status'
+    'notes notes';
+  gap: 0.15rem 0.75rem;
   margin-inline: -1rem;
-  padding: 0.9rem 1rem;
+  padding: 0.55rem 1rem;
+  border-left: 5px solid var(--status-dot);
   background: var(--row, var(--color-base-100));
 }
 
@@ -1201,14 +1297,38 @@ h3 {
 }
 
 .station-main h4 {
-  font-size: var(--text-l);
-  line-height: 1.2;
+  font-size: var(--text-m);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.station-main h4 button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.station-main h4 button:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.station.found {
+  --row: color-mix(in srgb, var(--color-primary) 9%, #fff);
 }
 
 .station-main p,
 .station-reading span:not(.badge) {
   font-size: var(--text-s);
   color: var(--ink-soft);
+}
+
+.station-notes {
+  grid-area: notes;
 }
 
 .station-status {
@@ -1409,20 +1529,49 @@ h3 {
   }
 }
 
+/* On a narrow screen the levels are said in words, and the group already says the status. */
+@media (max-width: 63.99rem) {
+  .station .distance,
+  .station .scale,
+  .station .gauge::before,
+  .station .gauge::after,
+  .group:is(.status-evacuation, .status-alert, .status-normal) .station-status {
+    display: none;
+  }
+
+  .group:is(.status-evacuation, .status-alert, .status-normal) .station-levels {
+    grid-column: 1 / -1;
+  }
+
+  .station .gauge {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.9rem;
+  }
+
+  .station .gauge p {
+    padding: 0;
+  }
+}
+
 /* One line per Station, with the level lines running unbroken down the list. */
 @media (min-width: 64rem) {
   .station {
     grid-template-columns: 13rem minmax(0, 1fr) 27rem 8rem;
-    grid-template-areas: 'status main levels reading';
+    grid-template-areas:
+      'status main levels reading'
+      'status notes levels reading';
+    row-gap: 0;
     align-items: center;
     column-gap: 1.5rem;
     margin-inline: 0;
-    padding-block: 0.6rem;
+    padding-block: 0.35rem;
   }
 
   .station-status {
     flex-direction: column;
     align-items: flex-start;
+    gap: 0.1rem;
   }
 
   .gauge::before,
@@ -1578,6 +1727,21 @@ h3 {
 
   .overview {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .count {
+    flex: 1;
+    flex-direction: column;
+    gap: 0 0.35rem;
+    line-height: 1.25;
+  }
+
+  .chips {
+    gap: 0.35rem;
+  }
+
+  .chip {
+    padding-inline: 0.55rem;
   }
 
   .stats .stat,

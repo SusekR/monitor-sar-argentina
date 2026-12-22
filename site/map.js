@@ -47,7 +47,7 @@ export async function createMap(element, stations, describe) {
   }
   show('focus');
 
-  for (const station of stations) addStation(map, station, describe);
+  const markers = new Map(stations.map((station) => [station.id, addStation(map, station, describe)]));
   nameFocus(map, stations);
   // After the names of the Stations, which come first where there is no room for both.
   namePlaces(map);
@@ -59,7 +59,16 @@ export async function createMap(element, stations, describe) {
     .then((shapes) => drawBase(map, shapes))
     .catch((error) => console.error(error));
 
-  return { show: (view) => show(view, true) };
+  return {
+    show: (view) => show(view, true),
+    // Goes to one Station and opens what is said of it.
+    open(id) {
+      const marker = markers.get(id);
+      if (!marker) return;
+      map.setView(marker.getLatLng(), Math.max(map.getZoom(), 8.5), { animate: false });
+      marker.openPopup();
+    },
+  };
 }
 
 function drawBase(map, { land, provinces, states, lakes, rivers, delta }) {
@@ -109,7 +118,7 @@ function namePlaces(map) {
 }
 
 function addStation(map, station, describe) {
-  if (!station.position) return;
+  if (!station.position) return null;
   const status = stationStatus(station);
   const focus = FOCUS_IDS.includes(station.id);
   if (status === 'evacuation' && !isOldReading(station.reading, Date.now())) {
@@ -122,7 +131,7 @@ function addStation(map, station, describe) {
   }
   // Wider than the circle it shows, so a finger can hit it.
   const size = 26;
-  L.marker([station.position.lat, station.position.lon], {
+  return L.marker([station.position.lat, station.position.lon], {
     icon: L.divIcon({
       className: `map-station status-${status}${focus ? ' map-focus' : ''}`,
       html: statusIcon(status),

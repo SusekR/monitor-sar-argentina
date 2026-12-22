@@ -37,6 +37,8 @@
     </div>
 
     <main>
+      <nav class="wrap summary" id="summary" aria-label="Estaciones por estado, según INA"></nav>
+
       <div class="wrap overview">
         <section class="focus" id="focus" aria-label="Zárate">
           <span class="skeleton"></span>
@@ -54,8 +56,7 @@
           <div class="state">
             <h3>Estado de las ciudades por la crecida de ríos</h3>
             <p>Última altura informada en cada estación, comparada con los niveles de INA</p>
-            <ul class="counts" id="counts" aria-label="Estaciones por estado"></ul>
-            <p class="other-state" id="other-state" hidden></p>
+            <ul class="counts" id="counts" aria-label="Colores del mapa"></ul>
           </div>
         </section>
 
@@ -92,11 +93,12 @@
             <input type="search" id="search" placeholder="Estación, río o provincia" autocomplete="off" enterkeyhint="search" />
           </label>
         </div>
+        <div class="chips" id="chips" role="group" aria-label="Mostrar"></div>
         <p class="shown" id="shown" role="status"></p>
         <div class="join join-vertical groups" id="groups"></div>
         <div class="empty" id="empty" hidden>
-          <p>Ninguna estación coincide con la búsqueda.</p>
-          <button type="button" class="btn btn-primary" id="clear">Borrar la búsqueda</button>
+          <p>Ninguna estación coincide.</p>
+          <button type="button" class="btn btn-primary" id="clear">Ver todas</button>
         </div>
       </section>
 
