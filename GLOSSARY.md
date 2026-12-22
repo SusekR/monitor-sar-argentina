@@ -14,6 +14,10 @@ _Avoid_: User, visitor, reader
 The area the Monitor covers first: the Paraná, Paraguay and Uruguay rivers, the Delta and the Río de la Plata.
 _Avoid_: Litoral, region, basin
 
+**Focus**:
+The town the group watches first, today Zárate. The other Stations are shown for what they announce about it.
+_Avoid_: Priority zone, target
+
 ### Rivers
 
 **Station**:
@@ -37,7 +41,7 @@ Where a Station's latest Reading sits against INA's levels: normal, alert, evacu
 _Avoid_: Risk, severity, alarm state
 
 **Trend**:
-Whether a Station's Reading rose, fell or held over the previous 24 hours.
+Whether a Station's Reading rose, fell or held over the previous 24 hours. Where Readings are hourly, it compares the highest of each 24 hours, so the tide does not count.
 _Avoid_: Tendency, direction
 
 **River forecast** (pronóstico):
@@ -77,5 +81,5 @@ A Reading more than 36 hours past its observation, or a Snapshot more than 3 hou
 _Avoid_: Stale, expired, outdated
 
 **Rain forecast**:
-Rain totals a weather model expects over the next 24, 48 and 72 hours. It is not an SMN product and carries no official weight.
+The lowest and highest rain totals three weather models expect over the next 24, 48 and 72 hours. It is not an SMN product and carries no official weight.
 _Avoid_: Precipitation, rain map, SMN forecast

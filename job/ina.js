@@ -3,8 +3,10 @@
 // estaciones:    /a5/obs/puntual/estaciones?tabla=alturas_prefe&has_obs=true
 // series:        /a5/obs/puntual/series?tabla=alturas_prefe&var_id=2&proc_id=1
 // observaciones: /a5/obs/puntual/observaciones?tipo=puntual&series_id=…&timestart=…&timeend=…
+// forecast:      /a5/sim/calibrados/<model>/corridas/last?series_id=…&includeProno=true
 
 export const INA_BASE = 'https://alerta.ina.gob.ar/a5/obs/puntual';
+export const INA_SIM = 'https://alerta.ina.gob.ar/a5/sim';
 
 export const inaUrls = {
   estaciones: () => `${INA_BASE}/estaciones?tabla=alturas_prefe&has_obs=true`,
@@ -12,6 +14,8 @@ export const inaUrls = {
   observaciones: (seriesIds, timestart, timeend) =>
     `${INA_BASE}/observaciones?tipo=puntual&series_id=${seriesIds.join(',')}` +
     `&timestart=${timestart.toISOString()}&timeend=${timeend.toISOString()}`,
+  forecast: (modelId, seriesId) =>
+    `${INA_SIM}/calibrados/${modelId}/corridas/last?series_id=${seriesId}&includeProno=true`,
 };
 
 const numberOrNull = (value) =>
@@ -24,6 +28,17 @@ export function seriesIndex(series) {
   const index = new Map();
   for (const row of series.rows ?? series) index.set(row.id, row.estacion.id);
   return index;
+}
+
+// Observations dated after `now` are mistakes at the source: they would win as the latest.
+export const notAhead = (observaciones, now) => observaciones.filter((obs) => Date.parse(obs.timestart) <= now);
+
+// Stops the job when a source answers with little or nothing, so that the last good
+// Snapshot stays online instead of a page without data.
+export function checkComplete(stations, required) {
+  const read = stations.filter((station) => station.reading).length;
+  if (stations.length < 60 || read < 40) throw new Error(`INA respondió incompleto: ${stations.length} estaciones, ${read} con lectura`);
+  for (const id of required) if (!stations.some((station) => station.id === id)) throw new Error(`INA no devolvió la estación ${id}`);
 }
 
 export function buildStations({ estaciones, series, observaciones }) {
@@ -50,4 +65,136 @@ export function buildStations({ estaciones, series, observaciones }) {
     evacuationLevel: numberOrNull(e.nivel_evacuacion),
     reading: latest.get(e.id) ?? null,
   }));
+}
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+// Station id → its valid observations, oldest first.
+function observationsByStation(series, observaciones) {
+  const stationOfSeries = seriesIndex(series);
+  const byStation = new Map();
+  for (const obs of observaciones) {
+    const stationId = stationOfSeries.get(obs.series_id);
+    const height = numberOrNull(obs.valor);
+    if (stationId === undefined || height === null) continue;
+    if (!byStation.has(stationId)) byStation.set(stationId, []);
+    byStation.get(stationId).push({ height, at: Date.parse(obs.timestart) });
+  }
+  for (const list of byStation.values()) list.sort((a, b) => a.at - b.at);
+  return byStation;
+}
+
+// How much a Station's latest Reading moved against the one nearest to `ago`
+// earlier. Null when no Reading falls within a quarter of a day of that moment,
+// so a gap in the data is never passed off as a Trend.
+export function changeOver(observations, ago) {
+  const last = observations?.at(-1);
+  if (!last) return null;
+  const target = last.at - ago;
+  let nearest = null;
+  for (const o of observations) {
+    if (!nearest || Math.abs(o.at - target) < Math.abs(nearest.at - target)) nearest = o;
+  }
+  if (Math.abs(nearest.at - target) > DAY / 4) return null;
+  return Math.round((last.height - nearest.height) * 100) / 100;
+}
+
+// Where a sensor reports through the day, the tide moves the river more than any
+// flood does, so two Readings a day apart say nothing. Its Trend compares the
+// highest Reading of the last 24 hours with that of the 24 hours before.
+const HOURS_A_DAY = 20;
+
+export function peakOver(observations) {
+  const last = observations?.at(-1);
+  if (!last) return null;
+  const between = (from, to) => observations.filter((o) => o.at > last.at - to && o.at <= last.at - from);
+  const today = between(0, DAY);
+  const before = between(DAY, 2 * DAY);
+  // Counted in hours covered, since some sensors report every few minutes.
+  const hours = (list) => new Set(list.map((o) => Math.floor(o.at / HOUR))).size;
+  if (hours(today) < HOURS_A_DAY || hours(before) < HOURS_A_DAY) return null;
+  const high = (list) => Math.max(...list.map((o) => o.height));
+  return { height: round(high(today)), change: round(high(today) - high(before)) };
+}
+
+const round = (metres) => Math.round(metres * 100) / 100;
+
+// What moved at a Station: its 24-hour peak where there is one, otherwise the
+// change between daily Readings. A sensor with gaps has neither: two loose moments
+// would show the tide.
+const movement = (observations) => {
+  const peak24h = peakOver(observations);
+  const last = observations?.at(-1);
+  const daily = last && observations.filter((o) => o.at > last.at - DAY).length <= 6;
+  return {
+    peak24h,
+    change24h: daily ? changeOver(observations, DAY) : null,
+    change7d: daily ? changeOver(observations, 7 * DAY) : null,
+  };
+};
+
+export function addChanges(stations, { series, observaciones }) {
+  const byStation = observationsByStation(series, observaciones);
+  return stations.map((station) => ({ ...station, ...movement(byStation.get(station.id)) }));
+}
+
+// One series' valid observations, oldest first: [{ at, height }].
+export function readSensor(observaciones) {
+  return observaciones
+    .map((obs) => ({ at: Date.parse(obs.timestart), height: numberOrNull(obs.valor) }))
+    .filter((o) => o.height !== null)
+    .sort((a, b) => a.at - b.at);
+}
+
+// Gives a Station the Readings of a sensor beside it, when they are newer.
+export function withSensor(station, observations) {
+  const last = observations.at(-1);
+  if (!last || (station.reading && last.at <= Date.parse(station.reading.observedAt))) return station;
+  return {
+    ...station,
+    fromSensor: true,
+    reading: { height: last.height, observedAt: new Date(last.at).toISOString() },
+    ...movement(observations),
+  };
+}
+
+const LOW = ['inferior', 'error_band_01'];
+const MIDDLE = ['medio', 'main'];
+const HIGH = ['superior', 'error_band_99'];
+
+// INA's River forecast from `now` on: { madeAt, expectedNow, points: [{ at, low, middle, high }] }.
+// expectedNow is what the same run gives for the hour of the latest Reading.
+export function buildForecast(run, now, readingAt = null) {
+  let expectedNow = null;
+  const points = new Map();
+  for (const p of run?.series?.[0]?.pronosticos ?? []) {
+    const at = Date.parse(p.timestart);
+    const height = numberOrNull(p.valor);
+    if (at === readingAt && MIDDLE.includes(p.qualifier)) expectedNow = height;
+    if (at < now || height === null) continue;
+    const point = points.get(at) ?? { at: new Date(at).toISOString(), low: null, middle: null, high: null };
+    if (LOW.includes(p.qualifier)) point.low = height;
+    if (MIDDLE.includes(p.qualifier)) point.middle = height;
+    if (HIGH.includes(p.qualifier)) point.high = height;
+    points.set(at, point);
+  }
+  const list = [...points.values()].filter((p) => p.middle !== null).sort((a, b) => (a.at < b.at ? -1 : 1));
+  return list.length ? { madeAt: run.forecast_date, expectedNow, points: list } : null;
+}
+
+// How far, on average, the run's own past curve was from the sensor over the hours
+// both have, and over the last 24 of them: { hours, mean, lastDay }. It says how well the model follows this stretch, not
+// how good its forecasts are, since INA adjusts the past to what was measured.
+export function modelFit(run, observations) {
+  const modelled = new Map();
+  for (const p of run?.series?.[0]?.pronosticos ?? []) {
+    if (MIDDLE.includes(p.qualifier)) modelled.set(Date.parse(p.timestart), numberOrNull(p.valor));
+  }
+  const gaps = observations
+    .filter((o) => Number.isFinite(modelled.get(o.at)))
+    .map((o) => Math.abs(modelled.get(o.at) - o.height));
+  if (gaps.length < 24) return null;
+  const mean = (list) => round(list.reduce((sum, gap) => sum + gap, 0) / list.length);
+  return { hours: gaps.length, mean: mean(gaps), lastDay: mean(gaps.slice(-24)) };
 }

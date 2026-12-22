@@ -12,9 +12,14 @@ lee las fuentes públicas originales, escribe un único Snapshot en `site/data/s
 la página con GitHub Pages. La página solo lee ese archivo.
 
 - `site/` — la página: HTML y JavaScript sin paso de compilación.
+- `site/vendor/` — daisyUI, Motion y Leaflet, copiadas en el repositorio (ver [DESIGN.md](DESIGN.md)).
 - `site/lib/` — reglas compartidas por la página y la tarea horaria (estado de la estación, orden, formato).
 - `job/` — la tarea horaria y los lectores de cada fuente.
+- `site/sources.js` — la sección "De dónde salen los datos": fuente, control y límites de cada dato.
 - `test/` — pruebas, con copias guardadas de respuestas reales en `test/fixtures/`.
+
+El mapa (`site/map/map.json`) usa datos de Natural Earth, GeoNames (CC BY 4.0) y © colaboradores de OpenStreetMap
+([ODbL](https://www.openstreetmap.org/copyright)). La lluvia es de [Open-Meteo](https://open-meteo.com/en/licence) (CC BY 4.0).
 
 Las palabras del dominio están en [GLOSSARY.md](GLOSSARY.md) y las decisiones en [docs/adr/](docs/adr/).
 
