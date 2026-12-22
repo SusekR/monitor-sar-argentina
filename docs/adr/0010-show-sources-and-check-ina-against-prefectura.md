@@ -7,7 +7,7 @@ INA republishes scales that Prefectura Naval reads, yet the two publish differen
 ## Consequences
 
 - The hourly job also reads Prefectura's public table (`job/prefectura.js`). It is an HTML page and may change; if it cannot be read, the Snapshot still goes out with the differences in `job/last-comparison.js`, shown with their date.
-- Prefectura's site does not accept connections from GitHub's servers (tested on 21 December 2026 from three of them). Until it does, the page uses its last table read by hand, dated.
+- Prefectura's site does not accept connections from GitHub's servers (tested on 21 December 2026 from three of them). Measured on 22 December 2026 from 30 networks: it answers from Argentina, Brazil, Uruguay, Chile, Mexico and Colombia, and not from the United States, Canada or Europe, whoever asks. So the job can read the table through a reader of our own in São Paulo (`relay/`, set in the repository variable `PREFECTURA_READER`), which asks Prefectura at most four times an hour. Without it, the page uses its last table read by hand, dated.
 - For eleven Stations the page adds a sensor of the Red Hidrológica Nacional, published by INA, with newer hours. It never sets the colour, and the job drops it when it stops agreeing with the scale (`checkSensor`).
 - INA leaves out Prefectura's id for four Stations; they are matched by hand in `job/prefectura.js`.
 - The job stops, and the last good Snapshot stays online, when INA answers with few Stations or few Readings.

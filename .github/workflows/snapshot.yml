@@ -40,6 +40,8 @@ jobs:
 
       - name: Collect the Snapshot
         run: node job/collect.js --out site/data/snapshot.json
+        env:
+          PREFECTURA_READER: ${{ vars.PREFECTURA_READER }}
 
       - uses: actions/configure-pages@v6
 
