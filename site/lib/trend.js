@@ -29,6 +29,12 @@ export function forecastDays(forecast, now) {
   return [...days.values()].filter(({ last }, i) => (i > 0 ? new Date(last - 3 * HOUR * 1000).getUTCHours() >= 18 : last - now >= 3 * HOUR * 1000)).map(({ peak }) => peak);
 }
 
+// The highest middle height INA gives for the next 24 hours, or null.
+export function peakAhead(forecast, now) {
+  const ahead = (forecast?.points ?? []).filter(({ at }) => Date.parse(at) >= now && Date.parse(at) <= now + 24 * HOUR * 1000);
+  return ahead.length ? ahead.reduce((a, b) => (b.middle > a.middle ? b : a)) : null;
+}
+
 // The steepest tide seen at Zárate moves the river 0.21 m in an hour.
 const SUDDEN = 0.3;
 
