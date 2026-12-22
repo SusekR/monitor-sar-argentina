@@ -231,6 +231,12 @@ h3 {
   color: var(--ink-soft);
 }
 
+.state .other-state:not([hidden]) {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}
+
 .other-state b,
 .other-levels b {
   color: var(--color-base-content);

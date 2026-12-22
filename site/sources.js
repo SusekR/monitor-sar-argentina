@@ -5,7 +5,7 @@
 import { stationStatus, statusLabel } from './lib/status.js';
 import { statusIcon } from './lib/icons.js';
 import { formatMetres, formatArgentineTime } from './lib/format.js';
-import { ZARATE, INA_SOURCES } from './lib/focus.js';
+import { ZARATE, INA_SOURCES, SENSORS } from './lib/focus.js';
 import { atPrefectura } from './lib/prefectura.js';
 import { suddenJump } from './lib/trend.js';
 import { LINKS } from './lib/links.js';
@@ -82,7 +82,7 @@ function levelsItem(snapshot) {
           )
         : ''
     }
-    <p>Cada estado usa la altura y los niveles de su fuente; si Prefectura no tiene altura, se usa la de INA. Datos de Prefectura leídos el ${formatArgentineTime(comparison.readAt)}.
+    <p>Cada estado usa la altura y los niveles de su fuente; si Prefectura no tiene altura, se usa la de INA. Datos de Prefectura leídos el ${formatArgentineTime(comparison.readAt)}.${comparison.kept ? ' En esta actualización su sitio no respondió: son los últimos que pudimos leer.' : ''}
     Las otras ${snapshot.stations.length - comparison.compared} estaciones no se encontraron en la tabla de Prefectura.</p>
     <p>Verificar: ${link(LINKS.prefectura, 'tabla de Prefectura')} · ${link(LINKS.inaMap, 'mapa de INA')}</p>`,
   );
@@ -164,12 +164,29 @@ const causesItem = () =>
 
 function othersItem({ stations, collectedAt }) {
   const read = stations.filter((station) => station.reading).length;
+  const sensors = stations.filter((station) => station.sensor);
   return item(
     'Las demás estaciones',
     'En su mayoría, escalas de Prefectura publicadas por INA',
     `
     <p>En esta actualización, ${read} de ${stations.length} estaciones tienen una lectura de los últimos 9 días. La mayoría informa a INA una vez por día,
     a las 00 h; Prefectura suele tener una lectura más nueva. Cada estación muestra hace cuánto se midió.</p>
+    ${
+      sensors.length
+        ? `<p><b>Sensores automáticos:</b> en ${sensors.length} estaciones mostramos además un sensor de la Red Hidrológica Nacional, publicado por INA.
+           Tiene horas más nuevas. El color de la estación sigue saliendo de la escala. Un sensor se muestra solo si, en los últimos días y a la misma hora,
+           no se apartó más de 0,15 m de la escala; ese límite lo eligió esta página.</p>
+           ${table(
+             ['Estación', 'Escala', 'Sensor', 'Mayor diferencia'],
+             sensors.map((station) => [
+               station.name,
+               heightCell(station.reading),
+               link(LINKS.sensor(SENSORS[station.id]), heightCell(station.sensor)),
+               formatMetres(station.sensor.gap),
+             ]),
+           )}`
+        : ''
+    }
     <p>Los datos se reunieron el ${formatArgentineTime(collectedAt)}. Se actualizan cada hora.</p>
     <p>Verificar: ${link(LINKS.inaMap, 'mapa de INA')} · ${link(LINKS.prefectura, 'tabla de Prefectura')}</p>`,
   );

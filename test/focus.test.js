@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addChanges, buildForecast, changeOver, checkComplete, notAhead, peakOver, readSensor, withSensor } from '../job/ina.js';
+import { addChanges, buildForecast, changeOver, checkComplete, checkSensor, notAhead, peakOver, readSensor, withSensor } from '../job/ina.js';
 import { MODELS, buildRain } from '../job/rain.js';
 import { changeText, forecastDays, suddenJump } from '../site/lib/trend.js';
 import { chart, chartHour } from '../site/lib/chart.js';
@@ -65,6 +65,18 @@ test('Readings dated ahead are left out, and a nearly empty answer stops the job
   assert.throws(() => checkComplete(all, [99]));
   assert.throws(() => checkComplete(all.map((s) => ({ ...s, reading: null })), [40]));
   assert.throws(() => checkComplete([], [40]));
+});
+
+test('a sensor is told only while it agrees with the scale', () => {
+  const midnight = at('2026-12-21T03:00:00Z');
+  const scale = Array.from({ length: 6 }, (_, i) => ({ at: midnight - (5 - i) * DAY, height: 5 + i / 100 }));
+  const beside = (off) => [...scale.map((o) => ({ at: o.at, height: o.height + off })), { at: now, height: 5.1 + off }];
+  assert.deepEqual(checkSensor(scale, beside(0.02)), { height: 5.12, observedAt: '2026-12-21T12:00:00.000Z', gap: 0.02 });
+  assert.equal(checkSensor(scale, beside(0.3)), null);
+  assert.equal(checkSensor(scale, beside(0).slice(0, -1)), null);
+  assert.equal(checkSensor(scale, [...beside(0).slice(0, -1), { at: now, height: -2 }]), null);
+  assert.equal(checkSensor(scale.slice(-2), beside(0)), null);
+  assert.equal(checkSensor(undefined, beside(0)), null);
 });
 
 test('a newer sensor replaces the daily Reading, an older or empty one does not', () => {

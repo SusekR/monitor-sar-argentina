@@ -47,6 +47,8 @@ test('Prefectura gives its own status with its own height, unless that is old', 
   assert.deepEqual([today.status, today.sameLevels, today.differs], ['evacuation', true, true]);
   const old = atPrefectura(goya, scale('2026-12-18T00:00:00Z'), now);
   assert.deepEqual([old.status, old.reading, old.differs], ['alert', null, false]);
+  const newer = { ...goya, reading: { height: 5.6, observedAt: '2026-12-22T00:30:00Z' } };
+  assert.equal(atPrefectura(newer, scale('2026-12-22T00:00:00Z'), now).status, 'alert');
   assert.equal(atPrefectura({ ...goya, id: 1 }, scale('2026-12-22T00:00:00Z'), now), null);
 });
 

@@ -114,11 +114,33 @@ function renderOtherState(stations, now) {
   const others = stations
     .map((station) => ({ station, prefectura: atPrefectura(station, snapshot.comparison, now) }))
     .filter(({ station, prefectura }) => prefectura?.differs && !(stationStatus(station) === 'no-data' && prefectura.status === 'normal'));
-  if (!others.length) return '';
-  const names = STATUSES.map((status) => [status, others.filter(({ prefectura }) => prefectura.status === status)])
-    .filter(([, list]) => list.length)
-    .map(([status, list]) => `<b>${LEGEND[status]}</b> en ${list.map(({ station }) => escapeHtml(station.name)).join(', ')}`);
-  return `Con los datos de Prefectura el estado es otro: ${names.join('; ')}. <a class="link link-primary" href="#fuentes">Ver fuentes</a>`;
+  const bySensor = stations.map((station) => ({ station, status: sensorStatus(station) })).filter(({ status }) => status);
+  if (!others.length && !bySensor.length) return '';
+  const names = (list) =>
+    STATUSES.map((status) => [status, list.filter((other) => other.status === status)])
+      .filter(([, same]) => same.length)
+      .map(([status, same]) => `<b>${LEGEND[status]}</b> en ${same.map(({ station }) => escapeHtml(station.name)).join(', ')}`)
+      .join('; ');
+  const read = snapshot.comparison.kept ? `, leídos el ${formatArgentineTime(snapshot.comparison.readAt)},` : '';
+  return [
+    bySensor.length ? `Con la altura del sensor, más nueva, el estado es otro: ${names(bySensor)}.` : '',
+    others.length ? `Con los datos de Prefectura${read} el estado es otro: ${names(others.map(({ station, prefectura }) => ({ station, status: prefectura.status })))}.` : '',
+    '<a class="link link-primary" href="#fuentes">Ver fuentes</a>',
+  ].filter(Boolean).map((line) => `<span>${line}</span>`).join('');
+}
+
+// The status the sensor's height gives with INA's levels, when it is not the Station's own.
+function sensorStatus(station) {
+  if (!station.sensor || station.sensor.observedAt <= (station.reading?.observedAt ?? '')) return null;
+  const status = stationStatus({ ...station, reading: station.sensor });
+  return status === 'no-data' || status === stationStatus(station) ? null : status;
+}
+
+function sensorLine(station) {
+  const { sensor } = station;
+  if (!sensor) return '';
+  const status = sensorStatus(station);
+  return `<p class="other-levels">Sensor: ${formatMetres(sensor.height)} el ${formatArgentineTime(sensor.observedAt)}.${status ? ` Estado con esa altura: <b>${LEGEND[status]}</b>.` : ''}</p>`;
 }
 
 // One closed group per status, river or province. A search opens the groups it
@@ -396,6 +418,7 @@ function renderPopup(station) {
       ${badge(station)}
       <dl>${rows.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
       ${tidal ? '<p class="other-levels">Variación entre dos lecturas sueltas: incluye la marea.</p>' : ''}
+      ${sensorLine(station)}
       ${prefecturaNote(station, now)}
     </div>`;
 }
@@ -426,6 +449,7 @@ function renderStation(station, now) {
       <div class="station-main">
         <h4>${escapeHtml(station.name)}</h4>
         <p>${escapeHtml(place)}</p>
+        ${sensorLine(station)}
         ${prefecturaNote(station, now)}
       </div>
       <div class="station-levels">${renderLevels(station)}</div>
