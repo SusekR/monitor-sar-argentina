@@ -4,7 +4,6 @@
 // width it gets, so its text keeps its size on any screen.
 
 import { formatMetres, formatDay } from './format.js';
-import { suddenJump } from './trend.js';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -46,12 +45,6 @@ export function chart(town, now, width = 440) {
   const { seen, model, ahead, x, y, floor } = l;
   const { alertLevel, evacuationLevel } = town;
   const path = (points, height = (p) => p.height) => points.map((p, i) => `${i ? 'L' : 'M'}${x(p.at)} ${y(height(p))}`).join('');
-
-  // The line breaks at a jump no tide makes, and that hour is drawn apart.
-  const jumpAt = suddenJump(town.history, now)?.at;
-  const cut = seen.findIndex((p) => p.at === jumpAt);
-  const line = cut > 0 ? path(seen.slice(0, cut)) + path(seen.slice(cut)) : path(seen);
-  const jump = cut > 0 ? `<path class="chart-jump" d="${path(seen.slice(cut - 1, cut + 1))}"/>` : '';
 
   const ranged = ahead.filter((p) => Number.isFinite(p.low) && Number.isFinite(p.high));
   const range = ranged.length > 1
@@ -100,7 +93,7 @@ export function chart(town, now, width = 440) {
       ${present}
       ${level(evacuationLevel, 'evacuation', 'Evacuación', -6)}
       ${model.length > 1 ? `<path class="chart-model" d="${path(model)}"/>` : ''}
-      <path class="chart-line" pathLength="1" d="${line}"/>${jump}
+      <path class="chart-line" pathLength="1" d="${path(seen)}"/>
       ${level(alertLevel, 'alert', 'Alerta', 17)}
       ${names.join('')}
       <circle class="chart-dot" cx="${x(last.at)}" cy="${y(last.height)}" r="5"/>
@@ -108,21 +101,19 @@ export function chart(town, now, width = 440) {
 }
 
 // The hour nearest to a place on the chart, for reading it with a finger or the mouse:
-// { at, measured, model, low, high, jump, x, y }, each figure null where its source has none.
+// { at, measured, model, low, high, x, y }, each figure null where its source has none.
 export function chartHour(town, now, width, place) {
   const l = layout(town, now, width);
   if (!l) return null;
   const nearest = [...l.seen, ...l.model].reduce((a, b) => (Math.abs(l.x(b.at) - place) < Math.abs(l.x(a.at) - place) ? b : a));
   const measured = l.seen.find((p) => p.at === nearest.at);
   const model = l.model.find((p) => p.at === nearest.at);
-  const jump = suddenJump(town.history, now);
   return {
     at: nearest.at,
     measured: measured?.height ?? null,
     model: model?.height ?? null,
     low: model?.low ?? null,
     high: model?.high ?? null,
-    jump: jump?.at === nearest.at ? jump.change : null,
     x: l.x(nearest.at),
     y: l.y(Math.max(...[measured?.height, model?.height].filter(Number.isFinite))),
   };

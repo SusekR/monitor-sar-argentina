@@ -34,19 +34,3 @@ export function peakAhead(forecast, now) {
   const ahead = (forecast?.points ?? []).filter(({ at }) => Date.parse(at) >= now && Date.parse(at) <= now + 24 * HOUR * 1000);
   return ahead.length ? ahead.reduce((a, b) => (b.middle > a.middle ? b : a)) : null;
 }
-
-// The steepest tide seen at Zárate moves the river 0.21 m in an hour.
-const SUDDEN = 0.3;
-
-// The last change too steep to be the river, in the seven days the chart shows, or null.
-// It may be the sensor failing; "De dónde salen los datos" reports it.
-export function suddenJump(history, now) {
-  for (let i = history.length - 1; i > 0; i--) {
-    const [at, height] = history[i];
-    const [before, previous] = history[i - 1];
-    if (at * 1000 < now - 7 * 24 * HOUR * 1000) return null;
-    const change = Number((height - previous).toFixed(2));
-    if (at - before <= 1.5 * HOUR && Math.abs(change) >= SUDDEN) return { at: at * 1000, change };
-  }
-  return null;
-}
