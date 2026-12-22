@@ -68,7 +68,8 @@ export async function collectIna(now) {
       return addSensors(daily, SENSORS, { series, observaciones }, notAhead(readings, now));
     })) ?? daily;
   const scales = await optional('Prefectura', async () =>
-    readPrefectura(await fetchJson(PREFECTURA_URL, { as: 'text', timeoutMs: 20_000, attempts: 2 })),
+    // GitHub's servers cannot reach Prefectura; PREFECTURA_READER is our own reader of its table (`relay/`).
+    readPrefectura(await fetchJson(process.env.PREFECTURA_READER || PREFECTURA_URL, { as: 'text', timeoutMs: 30_000, attempts: 2 })),
   );
   // Without Prefectura the page still tells the last differences we read, with their date.
   const comparison = scales ? compareLevels(estaciones, scales, new Date(now).toISOString()) : LAST_COMPARISON;
