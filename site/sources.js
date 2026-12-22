@@ -129,7 +129,7 @@ function forecastItem({ forecast, fit }, zarate) {
         : ''
     }
     ${gap === null ? '' : `<p><b>Modelo y medición, a la misma hora:</b> el modelo da ${formatMetres(forecast.expectedNow)} y el sensor midió ${formatMetres(zarate.reading.height)}. Diferencia: ${formatMetres(Math.abs(gap))}.</p>`}
-    <p><b>Límite:</b> INA lo presenta como experimental y en desarrollo. La tabla muestra la máxima de cada día y el rango posible para esa hora, que INA llama banda de error. Va entre los valores que INA llama 01 y 99, y mide lo mismo en todas las horas: no se agranda para los días más lejanos.</p>
+    <p><b>Límite:</b> INA lo presenta como experimental y en desarrollo. La tabla muestra la máxima de cada día y el rango posible para esa hora, que INA llama banda de error. Va entre los valores que INA llama 01 y 99, y mide lo mismo en todas las horas: no se agranda para los días más lejanos. En el gráfico, la curva del modelo para los días ya pasados está ajustada por INA a lo medido.</p>
     <p>Verificar: ${link(LINKS.forecast(model, series), 'valores del pronóstico en INA')} · ${link(LINKS.inaDelta, 'gráfico de INA para Zárate')}</p>`,
   );
 }

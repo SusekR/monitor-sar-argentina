@@ -5,11 +5,11 @@ import { statusIcon } from './lib/icons.js';
 import { riverName, provinceName } from './lib/names.js';
 import { gauge, distanceToLevel } from './lib/gauge.js';
 import { isOldReading } from './lib/age.js';
-import { matchesSearch } from './lib/filter.js';
+import { matchesSearch, matchesOnly, sourcesDiffer } from './lib/filter.js';
 import { groupStations } from './lib/groups.js';
 import { ZARATE, UPSTREAM_IDS, DOWNSTREAM_ID } from './lib/focus.js';
 import { atPrefectura } from './lib/prefectura.js';
-import { changeText, changeDirection, forecastDays, suddenJump } from './lib/trend.js';
+import { changeText, changeDirection, forecastDays, peakAhead, suddenJump } from './lib/trend.js';
 import { chart, chartHour } from './lib/chart.js';
 import { drawChart, runRiver, fillGauges, regroup } from './motion.js';
 import { createMap } from './map.js';
@@ -50,7 +50,8 @@ const escapeHtml = (text) =>
 
 let snapshot = null;
 let ranked = [];
-const list = { by: 'status', query: '', open: new Set() };
+const list = { by: 'status', only: 'all', query: '', open: new Set() };
+let map = null;
 
 async function loadSnapshot() {
   try {
@@ -80,7 +81,9 @@ async function loadSnapshot() {
 function render(now = Date.now()) {
   if (!snapshot) return;
   $('collected').innerHTML = `<span title="${formatDateTime(snapshot.collectedAt)}">Actualizado ${formatDataAge(now - Date.parse(snapshot.collectedAt))}</span>`;
-  $('counts').innerHTML = renderCounts(ranked);
+  $('summary').innerHTML = renderSummary(ranked);
+  $('counts').innerHTML = renderLegend();
+  $('chips').innerHTML = renderChips(ranked, now);
   const other = renderOtherState(ranked, now);
   $('other-state').innerHTML = other;
   $('other-state').hidden = !other;
@@ -92,18 +95,26 @@ function render(now = Date.now()) {
   renderGroups(now);
 }
 
-// How many Stations are in each status. Those that cannot have one are told apart, as
-// their badges do: with a Reading but no levels from INA, and with no Reading.
-function renderCounts(stations) {
-  const having = (status) => stations.filter((station) => stationStatus(station) === status);
-  const rest = having('no-data');
-  const rows = [
-    ...['evacuation', 'alert', 'normal'].map((status) => [status, LEGEND[status], having(status).length]),
-    ['no-data', 'Sin niveles de INA', rest.filter((station) => station.reading).length],
-    ['no-data', 'Sin datos', rest.filter((station) => !station.reading).length],
-  ];
-  return rows
-    .map(([status, name, count]) => `<li class="status-${status}">${statusIcon(status)}${name}: <b>${count}</b></li>`)
+const inStatus = (stations, status) => stations.filter((station) => stationStatus(station) === status).length;
+
+// How many Stations are in each status, first thing on the page; each count opens its list.
+function renderSummary(stations) {
+  return ['evacuation', 'alert', 'normal']
+    .map((status) => `<button type="button" class="count status-${status}" data-only="${status}"><span>${statusIcon(status)}<b>${inStatus(stations, status)}</b></span> ${LEGEND[status]}</button>`)
+    .join('');
+}
+
+const renderLegend = () =>
+  STATUSES.map((status) => `<li class="status-${status}">${statusIcon(status)}${status === 'no-data' ? 'Sin datos o sin niveles' : LEGEND[status]}</li>`).join('');
+
+function renderChips(stations, now) {
+  const differ = stations.filter((station) => sourcesDiffer(station, snapshot.comparison, now)).length;
+  return [
+    ['all', 'Todas', stations.length],
+    ...['evacuation', 'alert', 'normal'].map((status) => [status, LEGEND[status], inStatus(stations, status)]),
+    ...(differ ? [['differ', 'INA y Prefectura difieren', differ]] : []),
+  ]
+    .map(([only, name, count]) => `<button type="button" class="btn chip${only === list.only ? ' btn-primary' : ''}" data-only="${only}" aria-pressed="${only === list.only}">${name} <b>${count}</b></button>`)
     .join('');
 }
 
@@ -142,11 +153,13 @@ function sensorLine(station) {
   return `<p class="other-levels">Sensor: ${formatMetres(sensor.height)} el ${formatArgentineTime(sensor.observedAt)}.${status ? ` Estado con esa altura: <b>${LEGEND[status]}</b>.` : ''}</p>`;
 }
 
-// One closed group per status, river or province. A search opens the groups it
+const narrowed = () => list.query.trim() !== '' || list.only !== 'all';
+
+// One closed group per status, river or province. A search or a filter opens the groups it
 // finds something in; clearing it brings back the ones the person had open.
 function renderGroups(now = Date.now()) {
-  const found = ranked.filter((station) => matchesSearch(station, list.query));
-  const searching = list.query.trim() !== '';
+  const found = ranked.filter((station) => matchesSearch(station, list.query) && matchesOnly(station, list.only, snapshot.comparison, now));
+  const searching = narrowed();
   const focused = document.activeElement?.closest?.('.group')?.dataset.key;
 
   $('groups').innerHTML = groupStations(found, list.by)
@@ -198,12 +211,17 @@ function renderFocus(town, now) {
   const station = stationById(town.id);
   if (!station) return '';
   const { reading } = station;
+  const jump = station.fromSensor && suddenJump(town.history ?? [], now);
+  const next = peakAhead(town.forecast, now);
   return `
     <article class="card town status-${stationStatus(station)}">
       <header class="town-now">
         <div>
           <h2 class="card-title">${escapeHtml(station.name)}</h2>
-          <span class="badge">${statusIcon(stationStatus(station))}${escapeHtml(statusLabel(station))}</span>
+          <span class="town-badges">
+            ${jump ? '<a class="badge jump" href="#sensor-note">Salto en el sensor</a>' : ''}
+            <span class="badge">${statusIcon(stationStatus(station))}${escapeHtml(statusLabel(station))}</span>
+          </span>
         </div>
         <strong>${reading ? formatMetres(reading.height) : '—'}</strong>
         <p>
@@ -211,14 +229,27 @@ function renderFocus(town, now) {
           <span>${reading ? `Medido ${formatDataAge(now - Date.parse(reading.observedAt))}` : 'Sin lectura reciente'}</span>
           ${reading && isOldReading(reading, now) ? oldBadge('Dato viejo') : ''}
         </p>
+        ${next ? `<p class="town-next">Pronóstico de INA, próximas 24 h: máxima <b>${formatMetres(next.middle)}</b>, ${formatWhen(next.at, now)}</p>` : ''}
       </header>
       <div class="card-body">
-        <h3>Altura medida, últimos 7 días</h3>
+        <h3>Altura medida y modelo de INA</h3>
         <div class="chart-box" id="chart-box"></div>
+        ${chartKey(town, jump)}
         ${sensorNote(town, station, now)}
         ${levelsNote(station)}
       </div>
     </article>`;
+}
+
+const swatch = (name) => `<svg viewBox="0 0 26 12" width="26" height="12" aria-hidden="true">${name === 'range' ? '<rect class="chart-range" width="26" height="12"/>' : `<path class="chart-${name}" d="M2 6H24"/>`}</svg>`;
+
+function chartKey({ forecast }, jump) {
+  const keys = [
+    ['line', 'Medido'],
+    ...(forecast ? [['model', 'Modelo de INA'], ['range', 'Rango posible']] : []),
+    ...(jump ? [['jump', 'Salto en el sensor']] : []),
+  ];
+  return `<ul class="chart-key">${keys.map(([name, text]) => `<li>${swatch(name)}${text}</li>`).join('')}</ul>`;
 }
 
 // A step in the line that no tide makes is told where the line is seen, with what INA's
@@ -227,7 +258,7 @@ function sensorNote({ history = [], forecast }, { reading, fromSensor }, now) {
   const jump = fromSensor && suddenJump(history, now);
   if (!jump) return '';
   const model = forecast?.expectedNow == null ? '' : ` En la última medición, el modelo de INA da ${formatMetres(forecast.expectedNow)} y el sensor ${formatMetres(reading.height)}.`;
-  return `<p class="sensor-note">El ${formatArgentineTime(jump.at)} el sensor ${jump.change < 0 ? 'bajó' : 'subió'} ${formatMetres(Math.abs(jump.change))} en una hora. Puede ser una falla.${model}</p>`;
+  return `<p class="sensor-note" id="sensor-note">El ${formatArgentineTime(jump.at)} el sensor ${jump.change < 0 ? 'bajó' : 'subió'} ${formatMetres(Math.abs(jump.change))} en una hora. Puede ser una falla.${model}</p>`;
 }
 
 // The chart is drawn for the width it has, so its text never shrinks or grows.
@@ -246,7 +277,13 @@ function fitChart(now = Date.now()) {
     const hour = chartHour(subject, now, width, event.clientX - box.getBoundingClientRect().left);
     if (!hour) return;
     read.hidden = false;
-    read.innerHTML = `<b>${formatMetres(hour.height)}</b> ${formatWhen(hour.at, now)}`;
+    read.innerHTML = [
+      formatWhen(hour.at, now),
+      hour.measured === null ? '' : `Medido <b>${formatMetres(hour.measured)}</b>`,
+      hour.jump === null ? '' : `${signed(hour.jump)} en una hora`,
+      hour.model === null ? '' : `Modelo de INA <b>${formatMetres(hour.model)}</b>`,
+      hour.low === null || hour.high === null ? '' : `Rango ${plain(hour.low)} a ${formatMetres(hour.high)}`,
+    ].filter(Boolean).map((text) => `<span>${text}</span>`).join('');
     read.style.setProperty('--x', `${hour.x}px`);
     read.style.setProperty('--y', `${hour.y}px`);
     read.style.setProperty('--shift', `${(-100 * hour.x) / width}%`);
@@ -419,11 +456,12 @@ function renderPopup(station) {
       ${tidal ? '<p class="other-levels">Variación entre dos lecturas sueltas: incluye la marea.</p>' : ''}
       ${sensorLine(station)}
       ${prefecturaNote(station, now)}
+      <button type="button" class="btn btn-sm" data-list="${station.id}">Ver en la lista</button>
     </div>`;
 }
 
 async function showMap() {
-  const map = await createMap($('map'), ranked, renderPopup);
+  map = await createMap($('map'), ranked, renderPopup);
   const buttons = document.querySelectorAll('[data-view]');
   for (const button of buttons) {
     button.addEventListener('click', () => {
@@ -438,19 +476,19 @@ function renderStation(station, now) {
   const place = [riverName(station.river), provinceName(station.province)].filter(Boolean).join(' · ');
   const reading = station.reading;
   const distance = distanceToLevel(station);
+  const notes = sensorLine(station) + prefecturaNote(station, now);
 
   return `
-    <li class="list-row station status-${status}">
+    <li class="list-row station status-${status}" data-id="${station.id}">
       <div class="station-status">
         <span class="badge ${BADGES[status]}">${escapeHtml(statusLabel(station))}</span>
         ${distance ? `<span class="distance">${distance}</span>` : ''}
       </div>
       <div class="station-main">
-        <h4>${escapeHtml(station.name)}</h4>
+        <h4>${station.position ? `<button type="button" data-map="${station.id}" title="Ver en el mapa">${escapeHtml(station.name)}</button>` : escapeHtml(station.name)}</h4>
         <p>${escapeHtml(place)}</p>
-        ${sensorLine(station)}
-        ${prefecturaNote(station, now)}
       </div>
+      ${notes ? `<div class="station-notes">${notes}</div>` : ''}
       <div class="station-levels">${renderLevels(station)}</div>
       <div class="station-reading">
         <strong>${reading ? formatMetres(reading.height) : '—'}</strong>
@@ -497,7 +535,7 @@ $('groups').addEventListener('click', ({ target }) => {
 $('groups').addEventListener(
   'toggle',
   ({ target }) => {
-    if (list.query.trim() !== '') return;
+    if (narrowed()) return;
     if (target.open) list.open.add(target.dataset.key);
     else list.open.delete(target.dataset.key);
   },
@@ -520,8 +558,43 @@ $('search').addEventListener('input', (event) => {
 $('clear').addEventListener('click', () => {
   $('search').value = '';
   list.query = '';
-  renderGroups();
+  showOnly('all');
   $('search').focus();
+});
+
+function showOnly(only) {
+  list.only = only;
+  $('chips').innerHTML = renderChips(ranked, Date.now());
+  renderGroups();
+}
+
+// The counts at the top, the chips, and the way from the map to the list and back.
+document.addEventListener('click', ({ target }) => {
+  const { only, list: listId, map: mapId } = target.closest('[data-only], [data-list], [data-map]')?.dataset ?? {};
+  if (only) {
+    const fromTop = Boolean(target.closest('#summary'));
+    if (fromTop) {
+      $('search').value = '';
+      list.query = '';
+    }
+    showOnly(only);
+    if (fromTop) $('all').scrollIntoView();
+    else $('chips').querySelector(`[data-only="${only}"]`).focus();
+  }
+  if (listId) {
+    $('search').value = '';
+    list.query = '';
+    const station = stationById(Number(listId));
+    showOnly(stationStatus(station) === 'no-data' ? 'all' : stationStatus(station));
+    const row = $('groups').querySelector(`[data-id="${listId}"]`);
+    row.closest('details').open = true;
+    row.classList.add('found');
+    row.scrollIntoView({ block: 'center' });
+  }
+  if (mapId && map) {
+    document.querySelector('.map-section').scrollIntoView();
+    map.open(Number(mapId));
+  }
 });
 
 let fitted = innerWidth;
