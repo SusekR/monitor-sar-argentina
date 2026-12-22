@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatMetres, formatDataAge, formatArgentineTime } from '../site/lib/format.js';
+import { formatMetres, formatDataAge, formatArgentineTime, formatDateTime, formatWhen, formatDay } from '../site/lib/format.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -36,4 +36,16 @@ test('times are shown in Argentine time', () => {
   // 03:00 UTC is midnight in Buenos Aires (UTC−3, no daylight saving).
   assert.equal(formatArgentineTime('2026-12-21T03:00:00.000Z'), '21/12 00:00');
   assert.equal(formatArgentineTime('2026-12-21T22:17:00.000Z'), '21/12 19:17');
+});
+
+test('a moment is told against today in Argentina, not in UTC', () => {
+  const now = Date.parse('2026-12-22T01:00:00Z'); // still the 21st in Argentina
+  assert.equal(formatWhen('2026-12-22T02:00:00Z', now), 'hoy 23:00');
+  assert.equal(formatWhen('2026-12-22T13:00:00Z', now), 'mañana 10:00');
+  assert.equal(formatWhen('2026-12-23T13:00:00Z', now), 'mié 23/12 10:00');
+  assert.equal(formatDay('2026-12-22T01:00:00Z'), 'lun 21');
+});
+
+test('the last update has the full date, in Argentina', () => {
+  assert.equal(formatDateTime('2027-01-01T01:05:00Z'), '31/12/2026 22:05');
 });

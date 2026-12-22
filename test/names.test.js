@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { riverName, provinceName } from '../site/lib/names.js';
 
 test("INA's joined-up river codes are written as names", () => {
-  assert.equal(riverName('PARANAMED'), 'Paraná medio');
+  assert.equal(riverName('PARANAMED'), 'Paraná');
   assert.equal(riverName('PARANADELASPALMAS'), 'Paraná de las Palmas');
   assert.equal(riverName('RIODELAPLATA'), 'Río de la Plata');
   assert.equal(riverName('Uruguay'), 'Uruguay');
