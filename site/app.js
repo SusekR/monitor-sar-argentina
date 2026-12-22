@@ -260,17 +260,14 @@ function fitChart(now = Date.now()) {
   drawWhenSeen(box);
 }
 
-// Three tables side by side, each as its source publishes it. The page adds no reading of
+// Two tables side by side, each as its source publishes it. The page adds no reading of
 // its own: whether a height is an alert to come is for those who use it to say.
 function renderNext(town, now) {
-  const station = stationById(town.id);
-  if (!station) return '';
-  return [dayTable(station), forecastTable(town, now), rainTable(town.rain)].join('');
+  return stationById(town.id) ? forecastTable(town, now) + rainTable(town.rain) : '';
 }
 
-// "measured" or "forecast" gives the card its colour.
-const panel = (kind, title, source, head, rows) => `
-  <div class="stat ${kind}">
+const panel = (title, source, head, rows) => `
+  <div class="stat">
     <h3>${title}</h3>
     <p class="stat-desc">${source}</p>
     ${
@@ -294,7 +291,6 @@ function forecastTable({ forecast }, now) {
     low === null || high === null ? '—' : `${plain(low)} a ${formatMetres(high)}`,
   ]);
   return panel(
-    'forecast',
     'Pronóstico de altura',
     forecast ? `INA, emitido el ${formatArgentineTime(forecast.madeAt)}` : 'INA',
     ['Día', 'Máxima', 'Hora', 'Rango posible'],
@@ -310,20 +306,7 @@ function rainTable(rain) {
     .map(([period, [low, high]]) => [period, `<b>${low} mm</b>`, `<b>${high} mm</b>`]);
   const models = Object.entries(rain?.byModel ?? {}).filter(([, totals]) => totals.some((mm) => mm !== null)).map(([model]) => MODELS[model]);
   const source = `${rows.length ? `Desde el ${formatArgentineTime(snapshot.collectedAt)}. Menor y mayor de ${models.join(', ')}. ` : ''}Datos de <a class="link link-primary" href="${LINKS.openMeteoLicence}" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)`;
-  return panel('forecast', 'Lluvia prevista acumulada', source, ['Primeras', 'Mínima', 'Máxima'], rows);
-}
-
-function dayTable({ peak24h, change24h, reading, fromSensor }) {
-  const rows = peak24h
-    ? [
-        ['Últimas 24 h', `<b>${formatMetres(peak24h.height)}</b>`],
-        ['24 h anteriores', formatMetres(peak24h.height - peak24h.change)],
-        ['Diferencia', signed(peak24h.change)],
-      ]
-    : reading
-      ? [['Última lectura', `<b>${formatMetres(reading.height)}</b>`], ['Diferencia en 24 h', signed(change24h)]]
-      : [];
-  return panel('measured', 'Altura medida', fromSensor ? 'Sensor de la Red Hidrológica Nacional, vía INA' : 'Escala de Prefectura, vía INA', ['Período', peak24h ? 'Máxima' : 'Altura'], rows);
+  return panel('Lluvia prevista acumulada', source, ['Primeras', 'Mínima', 'Máxima'], rows);
 }
 
 // "+0,30 m" or "−0,62 m".

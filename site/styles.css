@@ -556,16 +556,8 @@ h3 {
   background: var(--color-base-100);
 }
 
-.measured {
-  --data: var(--measured);
-}
-
-.forecast {
-  --data: var(--forecast);
-}
-
 .stat h3 {
-  color: var(--data);
+  color: var(--forecast);
 }
 
 .stat-desc {
@@ -605,12 +597,12 @@ h3 {
 /* The figure to read first in each row */
 .stat .table b {
   font-weight: 700;
-  color: var(--data);
+  color: var(--forecast);
 }
 
 @media (min-width: 64rem) {
   .stats {
-    grid-template-columns: 1fr 1.45fr 1.1fr;
+    grid-template-columns: 1.3fr 1fr;
   }
 }
 
