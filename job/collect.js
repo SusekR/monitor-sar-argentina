@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import {
   addChanges,
+  addSensors,
   buildForecast,
   buildStations,
   checkComplete,
@@ -21,7 +22,7 @@ import {
 import { buildRain, rainUrl } from './rain.js';
 import { PREFECTURA_URL, compareLevels, prefecturaId, readPrefectura } from './prefectura.js';
 import { LAST_COMPARISON } from './last-comparison.js';
-import { FOCUS_IDS, INA_SOURCES } from '../site/lib/focus.js';
+import { FOCUS_IDS, INA_SOURCES, SENSORS } from '../site/lib/focus.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 // Readings are asked for this far back: enough for a 7-day change on a day-old
@@ -57,8 +58,15 @@ export async function collectIna(now) {
     await fetchJson(inaUrls.observaciones(seriesIds, new Date(now - READINGS_WINDOW_DAYS * DAY), new Date(now + DAY))),
     now,
   );
-  const stations = addChanges(buildStations({ estaciones, series, observaciones }), { series, observaciones });
-  checkComplete(stations, FOCUS_IDS);
+  const daily = addChanges(buildStations({ estaciones, series, observaciones }), { series, observaciones });
+  checkComplete(daily, FOCUS_IDS);
+  const stations =
+    (await optional('sensores', async () => {
+      const readings = await fetchJson(
+        inaUrls.observaciones(Object.values(SENSORS), new Date(now - READINGS_WINDOW_DAYS * DAY), new Date(now + DAY)),
+      );
+      return addSensors(daily, SENSORS, { series, observaciones }, notAhead(readings, now));
+    })) ?? daily;
   const scales = await optional('Prefectura', async () =>
     readPrefectura(await fetchJson(PREFECTURA_URL, { as: 'text', timeoutMs: 20_000, attempts: 2 })),
   );
@@ -122,7 +130,7 @@ async function optional(what, read) {
   try {
     return await read();
   } catch (error) {
-    console.warn(`No se pudo leer ${what}: ${error.message}`);
+    console.warn(`No se pudo leer ${what}: ${error.message}${error.cause?.code ? ` (${error.cause.code})` : ''}`);
     return null;
   }
 }

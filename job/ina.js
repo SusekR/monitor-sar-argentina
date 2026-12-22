@@ -159,6 +159,32 @@ export function withSensor(station, observations) {
   };
 }
 
+// A sensor beside a scale is told only while it agrees with it: at the same hour, on the last
+// five days both have, never more than 0.15 m apart. `gap` is the widest of those differences.
+const AGREES = 0.15;
+
+export function checkSensor(scale = [], sensor = []) {
+  const last = sensor.at(-1);
+  const daily = scale.at(-1);
+  if (!last || !daily || last.at <= daily.at) return null;
+  const heights = new Map(sensor.map((o) => [o.at, o.height]));
+  const gaps = scale.filter((o) => heights.has(o.at)).slice(-5).map((o) => Math.abs(heights.get(o.at) - o.height));
+  if (gaps.length < 4) return null;
+  const gap = round(Math.max(...gaps));
+  // A river this wide does not move a metre in a day; a sensor that fails does.
+  if (gap > AGREES || Math.abs(last.height - daily.height) > 1) return null;
+  return { height: round(last.height), observedAt: new Date(last.at).toISOString(), gap };
+}
+
+// Adds to each Station its checked sensor, or null. `sensors`: Station id → series id.
+export function addSensors(stations, sensors, { series, observaciones }, readings) {
+  const scales = observationsByStation(series, observaciones);
+  return stations.map((station) => {
+    const own = readings.filter((obs) => obs.series_id === sensors[station.id]);
+    return { ...station, sensor: own.length ? checkSensor(scales.get(station.id), readSensor(own)) : null };
+  });
+}
+
 const LOW = ['inferior', 'error_band_01'];
 const MIDDLE = ['medio', 'main'];
 const HIGH = ['superior', 'error_band_99'];
