@@ -189,14 +189,19 @@ const LOW = ['inferior', 'error_band_01'];
 const MIDDLE = ['medio', 'main'];
 const HIGH = ['superior', 'error_band_99'];
 
-// INA's River forecast from `now` on: { madeAt, expectedNow, points: [{ at, low, middle, high }] }.
-// expectedNow is what the same run gives for the hour of the latest Reading.
+// INA's River forecast from `now` on: { madeAt, expectedNow, past, points: [{ at, low, middle, high }] }.
+// expectedNow is what the same run gives for the hour of the latest Reading, and `past` its
+// middle curve over the seven days the chart shows, as [seconds, height].
+const PAST = 7 * DAY;
+
 export function buildForecast(run, now, readingAt = null) {
   let expectedNow = null;
   const points = new Map();
+  const past = [];
   for (const p of run?.series?.[0]?.pronosticos ?? []) {
     const at = Date.parse(p.timestart);
     const height = numberOrNull(p.valor);
+    if (at < now && at >= now - PAST && height !== null && MIDDLE.includes(p.qualifier)) past.push([at / 1000, round(height)]);
     if (at === readingAt && MIDDLE.includes(p.qualifier)) expectedNow = height;
     if (at < now || height === null) continue;
     const point = points.get(at) ?? { at: new Date(at).toISOString(), low: null, middle: null, high: null };
@@ -206,7 +211,8 @@ export function buildForecast(run, now, readingAt = null) {
     points.set(at, point);
   }
   const list = [...points.values()].filter((p) => p.middle !== null).sort((a, b) => (a.at < b.at ? -1 : 1));
-  return list.length ? { madeAt: run.forecast_date, expectedNow, points: list } : null;
+  past.sort((a, b) => a[0] - b[0]);
+  return list.length ? { madeAt: run.forecast_date, expectedNow, past, points: list } : null;
 }
 
 // How far, on average, the run's own past curve was from the sensor over the hours
