@@ -1,43 +1,128 @@
 <!doctype html>
-<html lang="es-AR">
+<html lang="es-AR" data-theme="monitor">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#002886" />
     <meta name="robots" content="noindex" />
-    <title>Monitor SAR</title>
+    <title>Monitor de El Niño - SAR</title>
+    <link rel="preload" href="vendor/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="vendor/daisyui.css" />
+    <link rel="stylesheet" href="vendor/leaflet.css" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="modulepreload" href="vendor/motion-mini.js" />
+    <script defer src="vendor/leaflet.js"></script>
     <script type="module" src="app.js"></script>
   </head>
   <body>
     <header class="top">
-      <h1>Monitor SAR</h1>
-      <p class="collected" id="collected">Cargando datos…</p>
+      <div class="navbar wrap">
+        <div class="navbar-start">
+          <img src="logo-sar.png" width="500" height="190" alt="SAR, Cuerpo Argentino de Rescate" />
+          <div>
+            <h1>Monitor de El Niño</h1>
+            <p class="collected" id="collected">Cargando datos…</p>
+          </div>
+        </div>
+        <nav class="navbar-end" aria-label="Secciones">
+          <a class="btn btn-ghost" href="#coming">Paraná</a>
+          <a class="btn btn-ghost" href="#all">Estaciones</a>
+          <a class="btn btn-ghost" href="#fuentes">Fuentes</a>
+        </nav>
+      </div>
     </header>
 
-    <p class="notice" role="note">
-      <strong>No es un servicio oficial.</strong>
-      Que un río alcance el nivel de evacuación de INA no es una orden de evacuación.
-    </p>
+    <div class="alert notice" role="note">
+      <p class="wrap"><strong>Sitio no oficial.</strong> “Evacuación” es un nivel del río, no una orden de evacuar.</p>
+    </div>
 
     <main>
-      <h2 class="section-title">Estaciones de los ríos, de peor a mejor</h2>
-      <p class="summary" id="summary" aria-live="polite"></p>
-      <ol class="stations" id="stations"></ol>
-      <p class="load-error" id="load-error" role="alert" hidden></p>
+      <div class="wrap overview">
+        <section class="focus" id="focus" aria-label="Zárate">
+          <span class="skeleton"></span>
+        </section>
+
+        <section class="stats" id="next" aria-label="Pronóstico y mediciones de Zárate" hidden></section>
+
+        <section class="map-section" aria-labelledby="map-title">
+          <div class="map-head">
+            <h2 id="map-title">Mapa</h2>
+            <div class="join" role="group" aria-label="Zona del mapa">
+              <button type="button" class="btn join-item btn-primary" data-view="focus" aria-pressed="true">Zárate</button>
+              <button type="button" class="btn join-item" data-view="river" aria-pressed="false">Todas las estaciones</button>
+            </div>
+          </div>
+          <div class="map" id="map"></div>
+          <div class="state">
+            <h3>Estado de las ciudades por la crecida de ríos</h3>
+            <p>Última altura informada en cada estación, comparada con los niveles de INA</p>
+            <ul class="counts" id="counts" aria-label="Estaciones por estado"></ul>
+            <p class="other-state" id="other-state" hidden></p>
+          </div>
+        </section>
+      </div>
+
+      <section class="wrap coming" id="coming" aria-labelledby="coming-title" hidden>
+        <h2 id="coming-title">El Paraná, ciudad por ciudad</h2>
+        <p class="lead">El agua baja de Corrientes a Zárate y desemboca en el Río de la Plata.</p>
+        <div class="river-card">
+          <div class="causes" id="causes"></div>
+          <p class="river-key">
+            Variación en 7 días. En Zárate y San Fernando, variación de la máxima de 24 h.
+          </p>
+          <ol class="river" id="river"></ol>
+        </div>
+      </section>
+
+      <section class="wrap all" id="all" aria-labelledby="all-title" hidden>
+        <h2 id="all-title">Todas las estaciones</h2>
+        <p class="lead">Miden los ríos Paraná, Paraguay y Uruguay, el Río de la Plata, donde termina toda esa agua, y otros ríos menores.</p>
+        <div class="tools">
+          <div class="group-by" role="group" aria-labelledby="group-by-label">
+            <span id="group-by-label">Agrupar por</span>
+            <div class="join">
+              <button type="button" class="btn join-item btn-primary" data-by="status" aria-pressed="true">Estado</button>
+              <button type="button" class="btn join-item" data-by="river" aria-pressed="false">Río</button>
+              <button type="button" class="btn join-item" data-by="province" aria-pressed="false">Provincia</button>
+            </div>
+          </div>
+          <label class="input search">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+            <span class="sr-only">Buscar estación, río o provincia</span>
+            <input type="search" id="search" placeholder="Estación, río o provincia" autocomplete="off" enterkeyhint="search" />
+          </label>
+        </div>
+        <p class="shown" id="shown" role="status"></p>
+        <div class="join join-vertical groups" id="groups"></div>
+        <div class="empty" id="empty" hidden>
+          <p>Ninguna estación coincide con la búsqueda.</p>
+          <button type="button" class="btn btn-primary" id="clear">Borrar la búsqueda</button>
+        </div>
+      </section>
+
+      <section class="wrap all" id="fuentes" aria-labelledby="sources-title" hidden>
+        <h2 id="sources-title">De dónde salen los datos</h2>
+        <p class="lead">
+          Organismos y modelos públicos, con enlaces a cada fuente. Ninguna proyección es propia.
+        </p>
+        <div class="join join-vertical groups" id="sources"></div>
+      </section>
+
+      <div class="wrap">
+        <p class="alert alert-error load-error" id="load-error" role="alert" hidden></p>
+      </div>
     </main>
 
-    <footer class="sources">
-      <p>
-        <strong>Fuente:</strong> Instituto Nacional del Agua (INA), alturas de la red de escalas de
-        Prefectura Naval Argentina, con los niveles de alerta y de evacuación que publica INA para
-        cada estación.
-        <a href="https://alerta.ina.gob.ar/">alerta.ina.gob.ar</a>
-      </p>
-      <p>
-        Cada altura se mide desde el cero propio de su estación: las alturas de dos estaciones no se
-        pueden comparar entre sí. Las horas son de Argentina.
-      </p>
+    <footer class="footer sources">
+      <div class="wrap">
+        <p>
+          Cada estación mide desde su propio cero: no compares alturas entre estaciones. Horas de Argentina.
+        </p>
+        <p>
+          <strong>Fuentes:</strong> INA, Prefectura Naval Argentina y Open-Meteo.
+          <a class="link link-primary" href="#fuentes">Ver cada dato</a>
+        </p>
+      </div>
     </footer>
   </body>
 </html>
