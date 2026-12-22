@@ -6,13 +6,30 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { buildStations, inaUrls, seriesIndex } from './ina.js';
+import {
+  addChanges,
+  buildForecast,
+  buildStations,
+  checkComplete,
+  inaUrls,
+  modelFit,
+  notAhead,
+  readSensor,
+  seriesIndex,
+  withSensor,
+} from './ina.js';
+import { buildRain, rainUrl } from './rain.js';
+import { PREFECTURA_URL, compareLevels, prefecturaId, readPrefectura } from './prefectura.js';
+import { LAST_COMPARISON } from './last-comparison.js';
+import { FOCUS_IDS, INA_SOURCES } from '../site/lib/focus.js';
 
 const DAY = 24 * 60 * 60 * 1000;
-// Readings are asked for this far back; a Station with nothing newer has no data.
-const READINGS_WINDOW_DAYS = 8;
+// Readings are asked for this far back: enough for a 7-day change on a day-old
+// Reading. A Station with nothing newer has no data.
+const READINGS_WINDOW_DAYS = 9;
+const HISTORY_DAYS = 14;
 
-export async function fetchJson(url, { timeoutMs = 60_000, attempts = 3 } = {}) {
+export async function fetchJson(url, { timeoutMs = 60_000, attempts = 3, as = 'json' } = {}) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
@@ -21,7 +38,7 @@ export async function fetchJson(url, { timeoutMs = 60_000, attempts = 3 } = {}) 
         headers: { accept: 'application/json', 'user-agent': 'monitor-sar (GitHub Actions)' },
       });
       if (!response.ok) throw new Error(`HTTP ${response.status} en ${url}`);
-      return await response.json();
+      return await response[as]();
     } catch (error) {
       lastError = error;
       if (attempt < attempts) await new Promise((r) => setTimeout(r, 2000 * attempt));
@@ -36,14 +53,82 @@ export async function collectIna(now) {
     fetchJson(inaUrls.series()),
   ]);
   const seriesIds = [...seriesIndex(series).keys()];
-  const observaciones = await fetchJson(
-    inaUrls.observaciones(seriesIds, new Date(now - READINGS_WINDOW_DAYS * DAY), new Date(now + DAY)),
+  const observaciones = notAhead(
+    await fetchJson(inaUrls.observaciones(seriesIds, new Date(now - READINGS_WINDOW_DAYS * DAY), new Date(now + DAY))),
+    now,
   );
-  return buildStations({ estaciones, series, observaciones });
+  const stations = addChanges(buildStations({ estaciones, series, observaciones }), { series, observaciones });
+  checkComplete(stations, FOCUS_IDS);
+  const scales = await optional('Prefectura', async () =>
+    readPrefectura(await fetchJson(PREFECTURA_URL, { as: 'text', timeoutMs: 20_000, attempts: 2 })),
+  );
+  // Without Prefectura the page still tells the last differences we read, with their date.
+  const comparison = scales ? compareLevels(estaciones, scales, new Date(now).toISOString()) : LAST_COMPARISON;
+  const focus = [];
+  for (const id of FOCUS_IDS) {
+    const i = stations.findIndex((station) => station.id === id);
+    if (i < 0) continue;
+    const { station, ...town } = await collectFocus(
+      now,
+      stations[i],
+      scales?.get(prefecturaId(estaciones.find((e) => e.id === id))),
+    );
+    stations[i] = station;
+    focus.push(town);
+  }
+  return { stations, focus, comparison };
+}
+
+
+// What only the Focus town gets: its hourly sensor, INA's River forecast and the
+// Rain forecast. Each part is optional: if it cannot be read, the Snapshot still
+// goes out and the page leaves that part out. One request at a time, since INA
+// turns away several at once.
+async function collectFocus(now, station, scale) {
+  const { id, position } = station;
+  const source = INA_SOURCES[id];
+  const from = new Date(now - HISTORY_DAYS * DAY);
+  const until = new Date(now + DAY);
+
+  const sensor =
+    (await optional(`sensor ${id}`, async () =>
+      readSensor(await fetchJson(inaUrls.observaciones([source.sensor], from, until))).filter((o) => o.at <= now),
+    )) ?? [];
+  const updated = withSensor(station, sensor);
+  const readingAt = updated.reading && Date.parse(updated.reading.observedAt);
+
+  const [forecast, fit] =
+    (await optional(`pronóstico ${id}`, async () => {
+      const run = await fetchJson(inaUrls.forecast(source.model, source.forecast));
+      return [buildForecast(run, now, readingAt), modelFit(run, sensor)];
+    })) ?? [];
+  const rain = position && (await optional(`lluvia ${id}`, async () => buildRain(await fetchJson(rainUrl(position)), now)));
+
+  // What each source gives for the hour of Prefectura's latest height.
+  const atScale = scale?.height != null && sensor.find((o) => o.at === Date.parse(scale.observedAt));
+
+  return {
+    station: updated,
+    id,
+    history: sensor.map(({ at, height }) => [at / 1000, height]),
+    check: atScale ? { at: scale.observedAt, prefectura: scale.height, sensor: atScale.height } : null,
+    forecast: forecast ?? null,
+    fit: fit ?? null,
+    rain: rain ?? null,
+  };
+}
+
+async function optional(what, read) {
+  try {
+    return await read();
+  } catch (error) {
+    console.warn(`No se pudo leer ${what}: ${error.message}`);
+    return null;
+  }
 }
 
 export async function collectSnapshot(now = Date.now()) {
-  const stations = await collectIna(now);
+  const { stations, focus, comparison } = await collectIna(now);
   const readAt = new Date().toISOString();
   return {
     collectedAt: readAt,
@@ -51,6 +136,8 @@ export async function collectSnapshot(now = Date.now()) {
       ina: { name: 'INA', readAt },
     },
     stations,
+    focus,
+    comparison,
   };
 }
 
