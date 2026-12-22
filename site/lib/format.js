@@ -37,3 +37,31 @@ export function formatArgentineTime(iso) {
   );
   return `${parts.day}/${parts.month} ${parts.hour}:${parts.minute}`;
 }
+
+const yearName = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric' });
+
+// "21/12/2026 22:05"
+export function formatDateTime(iso) {
+  const [day, time] = formatArgentineTime(iso).split(' ');
+  return `${day}/${yearName.format(new Date(iso))} ${time}`;
+}
+
+const dayName = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'short' });
+
+// "lun 21", for the days along the chart.
+export function formatDay(at) {
+  return `${dayName.format(new Date(at)).replace('.', '')} ${formatArgentineTime(at).slice(0, 2)}`;
+}
+
+// "hoy 22:00", "mañana 10:00" or "mié 23/12 10:00".
+export function formatWhen(iso, now) {
+  const text = formatArgentineTime(iso);
+  const day = text.slice(0, 5);
+  const word =
+    day === formatArgentineTime(now).slice(0, 5)
+      ? 'hoy'
+      : day === formatArgentineTime(now + DAY).slice(0, 5)
+        ? 'mañana'
+        : `${dayName.format(new Date(iso)).replace('.', '')} ${day}`;
+  return `${word} ${text.slice(6)}`;
+}

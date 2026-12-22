@@ -4,8 +4,9 @@
 
 const RIVERS = {
   IGUAZU: 'Iguazú',
-  PARANAMED: 'Paraná medio',
-  PARANAINF: 'Paraná inferior',
+  // INA's code for the middle Paraná also covers Posadas and Iguazú, on the upper one.
+  PARANAMED: 'Paraná',
+  PARANAINF: 'Paraná',
   PARANADELASPALMAS: 'Paraná de las Palmas',
   PARANAIBICUY: 'Paraná Ibicuy',
   PARANAGUAZU: 'Paraná Guazú',
