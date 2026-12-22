@@ -57,6 +57,11 @@
   /* Where the two level lines stand: ALERT_AT and EVACUATION_AT in lib/gauge.js. */
   --alert-at: 40%;
   --evacuation-at: 53.333%;
+  /* Depth: what lies on the page, what a finger can lift, what floats over the rest. */
+  --rest: 0 1px 2px rgb(0 30 90 / 0.06), 0 6px 20px -8px rgb(0 30 90 / 0.16);
+  --lifted: 0 2px 4px rgb(0 30 90 / 0.08), 0 14px 28px -10px rgb(0 30 90 / 0.28);
+  --floating: 0 4px 10px rgb(0 20 60 / 0.14), 0 20px 44px -12px rgb(0 20 60 / 0.4);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
   font-size: 18px;
   accent-color: var(--color-primary);
@@ -75,7 +80,7 @@
 
 body {
   margin: 0;
-  background: var(--color-base-200);
+  background: linear-gradient(#c9daf2, var(--color-base-200) 44rem) var(--color-base-200);
   color: var(--color-base-content);
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.4;
@@ -352,7 +357,11 @@ h3 {
   display: grid;
   gap: 0.35rem;
   padding: 1.4rem 1.5rem;
-  background: var(--panel);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-bottom: 2.3rem;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--panel) 86%, #fff), var(--panel) 48%, color-mix(in srgb, var(--panel) 80%, #000));
   color: var(--panel-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -479,8 +488,7 @@ h3 {
 }
 
 .chart-water {
-  fill: var(--water);
-  opacity: 0.16;
+  fill: url(#water-depth);
 }
 
 .chart-line {
@@ -523,6 +531,7 @@ h3 {
   font-size: var(--text-s);
   white-space: nowrap;
   pointer-events: none;
+  box-shadow: var(--floating);
   transform: translate(calc(var(--x) + var(--shift)), calc(var(--y) - 100% - 0.7rem));
 }
 
@@ -799,6 +808,11 @@ h3 {
   font-size: 0.65rem;
 }
 
+.map .leaflet-popup-content-wrapper {
+  border-radius: 0.75rem;
+  box-shadow: var(--floating);
+}
+
 .map .leaflet-popup-content {
   margin: 0.9rem 1rem;
   font-size: var(--text-s);
@@ -851,6 +865,7 @@ h3 {
 }
 
 .facts dd {
+  flex: none;
   margin: 0;
   text-align: right;
 }
@@ -1585,15 +1600,6 @@ h3 {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none;
-  }
-
-  .btn {
-    transition: none;
-  }
-}
 
 /* Sources: who publishes each figure and how it was checked */
 
@@ -1772,4 +1778,205 @@ a[href='#fuentes'] {
 h3,
 .collected {
   text-wrap: balance;
+}
+
+/* Depth */
+
+.top {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 1px 0 rgb(0 30 90 / 0.08);
+}
+
+.count,
+.town,
+.map-section,
+.stats .stat,
+.river-card,
+.groups {
+  box-shadow: var(--rest);
+}
+
+.groups {
+  border-radius: var(--radius-box);
+}
+
+.btn-primary {
+  background-image: linear-gradient(rgb(255 255 255 / 0.14), transparent);
+}
+
+.water-top,
+.water-foot {
+  stop-color: var(--water);
+}
+
+.water-top {
+  stop-opacity: 0.34;
+}
+
+.water-foot {
+  stop-opacity: 0.04;
+}
+
+/* Water along the foot of Zárate's panel. Its height is always the same: it measures nothing. */
+.town-now::before,
+.town-now::after {
+  --tile: 360px;
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  bottom: -1px;
+  width: calc(100% + var(--tile));
+  height: 2.1rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 40' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 20C60 4 120 4 180 20S300 36 360 20V40H0Z'/%3E%3C/svg%3E") 0 0 / var(--tile) 100% repeat-x;
+  opacity: 0.09;
+}
+
+.town-now::after {
+  height: 1.5rem;
+  background-position-x: 130px;
+  opacity: 0.12;
+}
+
+/* A thin line at the hour being read */
+.chart-box::after {
+  content: '';
+  position: absolute;
+  top: 26px;
+  bottom: 26px;
+  left: 0;
+  width: 1.5px;
+  background: var(--color-base-content);
+  opacity: 0;
+  transform: translateX(var(--x, 0));
+  pointer-events: none;
+}
+
+.chart-box.reading::after {
+  opacity: 0.45;
+}
+
+.station:hover {
+  --row: color-mix(in srgb, var(--color-primary) 4%, #fff);
+}
+
+/* Motion: every rule of it lives here, so that with reduced motion none runs. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .count,
+  .btn,
+  .station,
+  .map-station .status-icon {
+    transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms, background-color 180ms, color 180ms;
+  }
+
+  .count:active,
+  .btn:active {
+    transform: scale(0.96);
+  }
+
+  .chart-read,
+  .chart-box.reading::after {
+    transition: transform 110ms ease-out, opacity 110ms;
+  }
+
+  .group > summary h3 {
+    transition: transform 220ms var(--ease);
+  }
+
+  @media (hover: hover) {
+    .count:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--lifted);
+    }
+
+    .count:active {
+      transform: scale(0.96);
+    }
+
+    .group > summary:hover h3 {
+      transform: translateX(4px);
+    }
+
+    .map-station:hover .status-icon {
+      transform: scale(1.3);
+    }
+  }
+
+  .town-now::before {
+    animation: drift 18s linear infinite;
+    animation-delay: var(--phase, 0ms);
+  }
+
+  .town-now::after {
+    animation: drift 12s linear infinite reverse;
+    animation-delay: var(--phase, 0ms);
+  }
+
+  /* The first screen arrives in order, once. */
+  .ready :is(.summary, .focus, .map-section) {
+    animation: rise 500ms var(--ease) backwards;
+  }
+
+  .ready .focus {
+    animation-delay: 60ms;
+  }
+
+  .ready .map-section {
+    animation-delay: 120ms;
+  }
+
+  .station.found {
+    animation: found 1.4s ease-out;
+  }
+
+  .leaflet-popup-content-wrapper {
+    animation: rise 260ms var(--ease);
+  }
+
+  /* What is further down comes up as it is reached. */
+  @supports (animation-timeline: view()) {
+    .stats .stat,
+    .river-card,
+    .groups {
+      animation: rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 8rem;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .skeleton {
+    animation: none;
+  }
+
+  .btn,
+  .group > summary {
+    transition: none;
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(calc(-1 * var(--tile)));
+  }
+}
+
+/* It only moves: a page that freezes halfway, or is printed, still shows every figure. */
+@keyframes rise {
+  from {
+    transform: translateY(18px);
+  }
+}
+
+@keyframes found {
+  from {
+    background: color-mix(in srgb, var(--color-primary) 30%, #fff);
+  }
 }

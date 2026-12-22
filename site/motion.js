@@ -1,5 +1,5 @@
-// Motion explains the water, never decorates: the measured river draws up
-// to now; the two pushes run towards Zárate; a gauge fills when its group is
+// Motion that needs figures or timing; the rest is in styles.css. The measured river draws up
+// to now, then what the model says; the two pushes run towards Zárate; a gauge fills when its group is
 // opened. Everything is visible without it: if the library fails, nothing waits.
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -28,7 +28,9 @@ export function drawChart(svg) {
   const find = (name) => svg.querySelector(name);
   play([
     { on: find('.chart-line'), to: { strokeDasharray: ['0 1', '1 0'] }, duration: 0.8 },
-    { on: find('.chart-water'), to: { opacity: [0, 0.16] }, duration: 0.8 },
+    { on: find('.chart-water'), to: { opacity: [0, 1] }, duration: 0.8 },
+    { on: find('.chart-model'), to: { opacity: [0, 1] }, duration: 0.5, delay: 0.5 },
+    { on: find('.chart-range'), to: { opacity: [0, 0.13] }, duration: 0.5, delay: 0.5 },
   ]);
 }
 
