@@ -62,6 +62,7 @@ async function loadSnapshot() {
     ranked = rankStations(snapshot.stations);
     render();
     document.body.classList.add('ready');
+    guideDown();
     rollHeights(document.querySelectorAll('.town-now > strong, .town .facts b'));
     runRiver($('river'));
     showMap();
@@ -86,7 +87,6 @@ function render(now = Date.now()) {
   $('counts').innerHTML = renderLegend();
   $('chips').innerHTML = renderChips(ranked, now);
   $('focus').innerHTML = snapshot.focus.map((town) => renderFocus(town, now)).join('');
-  $('grafico').innerHTML = renderChartCard(snapshot.focus[0]);
   $('next').innerHTML = snapshot.focus.map((town) => renderNext(town, now)).join('');
   $('next').hidden = false;
   rollWhenSeen($('next').children);
@@ -204,20 +204,16 @@ function renderFocus(town, now) {
       <div class="card-body">
         ${factList([
           ...stationFacts(station, now),
-          ...(next ? [['Máxima prevista en 24 h (INA)', `<b>${formatMetres(next.middle)}</b> <span>${formatWhen(next.at, now)}</span>`]] : []),
+          ...(next ? [['Máxima prevista en 24 h (INA)', `<b>${formatMetres(next.middle)}</b><br>${formatWhen(next.at, now)}`]] : []),
         ])}
         ${prefecturaNote(station, now)}
+        <h3 id="chart-title">Altura medida y modelo de INA</h3>
+        <div class="chart-box" id="chart-box"></div>
+        ${chartKey(town)}
+        <p class="other-levels"><a class="link link-primary" href="#fuentes">Ver fuentes</a></p>
       </div>
     </article>`;
 }
-
-const renderChartCard = (town) => `
-    <div class="card-body">
-      <h3 id="chart-title">Altura medida y modelo de INA</h3>
-      <div class="chart-box" id="chart-box"></div>
-      ${chartKey(town)}
-      <p class="other-levels"><a class="link link-primary" href="#fuentes">Ver fuentes</a></p>
-    </div>`;
 
 const swatch = (name) => `<svg viewBox="0 0 26 12" width="26" height="12" aria-hidden="true">${name === 'range' ? '<rect class="chart-range" width="26" height="12"/>' : `<path class="chart-${name}" d="M2 6H24"/>`}</svg>`;
 
@@ -566,6 +562,27 @@ document.addEventListener('click', ({ target }) => {
     map.open(Number(mapId));
   }
 });
+
+// On a phone an arrow leads from the figures to the chart and from the chart to the map. It
+// leaves once the map is in view: from there on the person needs no guide.
+function guideDown() {
+  const more = $('more');
+  const section = document.querySelector('.map-section');
+  if (!more || !section) return;
+  const top = (el) => el.getBoundingClientRect().top;
+  const chartAhead = () => $('chart-title') && top($('chart-title')) > 60;
+  const update = () => {
+    more.hidden = top(section) < innerHeight * 0.4;
+    more.setAttribute('aria-label', chartAhead() ? 'Bajar al gráfico' : 'Bajar al mapa');
+  };
+  more.onclick = () => (chartAhead() ? $('chart-title') : section).scrollIntoView();
+  if (!more.dataset.ready) {
+    more.dataset.ready = 'yes';
+    addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+  }
+  update();
+}
 
 let fitted = innerWidth;
 addEventListener('resize', () => {
