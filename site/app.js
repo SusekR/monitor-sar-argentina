@@ -84,9 +84,6 @@ function render(now = Date.now()) {
   $('summary').innerHTML = renderSummary(ranked);
   $('counts').innerHTML = renderLegend();
   $('chips').innerHTML = renderChips(ranked, now);
-  const other = renderOtherState(ranked, now);
-  $('other-state').innerHTML = other;
-  $('other-state').hidden = !other;
   $('focus').innerHTML = snapshot.focus.map((town) => renderFocus(town, now)).join('');
   $('next').innerHTML = snapshot.focus.map((town) => renderNext(town, now)).join('');
   $('next').hidden = false;
@@ -116,27 +113,6 @@ function renderChips(stations, now) {
   ]
     .map(([only, name, count]) => `<button type="button" class="btn chip${only === list.only ? ' btn-primary' : ''}" data-only="${only}" aria-pressed="${only === list.only}">${name} <b>${count}</b></button>`)
     .join('');
-}
-
-// Where Prefectura's own height and levels give another status. A Station that INA cannot
-// place and Prefectura calls normal is left to its row and popup.
-function renderOtherState(stations, now) {
-  const others = stations
-    .map((station) => ({ station, prefectura: atPrefectura(station, snapshot.comparison, now) }))
-    .filter(({ station, prefectura }) => prefectura?.differs && !(stationStatus(station) === 'no-data' && prefectura.status === 'normal'));
-  const bySensor = stations.map((station) => ({ station, status: sensorStatus(station) })).filter(({ status }) => status);
-  if (!others.length && !bySensor.length) return '';
-  const names = (list) =>
-    STATUSES.map((status) => [status, list.filter((other) => other.status === status)])
-      .filter(([, same]) => same.length)
-      .map(([status, same]) => `<b>${LEGEND[status]}</b> en ${same.map(({ station }) => escapeHtml(station.name)).join(', ')}`)
-      .join('; ');
-  const read = snapshot.comparison.kept ? `, leídos el ${formatArgentineTime(snapshot.comparison.readAt)},` : '';
-  return [
-    bySensor.length ? `Con la altura del sensor, más nueva, el estado es otro: ${names(bySensor)}.` : '',
-    others.length ? `Con los datos de Prefectura${read} el estado es otro: ${names(others.map(({ station, prefectura }) => ({ station, status: prefectura.status })))}.` : '',
-    '<a class="link link-primary" href="#fuentes">Ver fuentes</a>',
-  ].filter(Boolean).map((line) => `<span>${line}</span>`).join('');
 }
 
 // The status the sensor's height gives with INA's levels, when it is not the Station's own.

@@ -224,19 +224,6 @@ h3 {
   font-weight: 700;
 }
 
-.other-state {
-  margin-top: 0.7rem;
-  font-size: var(--text-s);
-  color: var(--ink-soft);
-}
-
-.state .other-state:not([hidden]) {
-  display: grid;
-  gap: 0.4rem;
-  margin-top: 0.9rem;
-}
-
-.other-state b,
 .other-levels b {
   color: var(--color-base-content);
 }
