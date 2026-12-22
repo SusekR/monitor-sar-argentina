@@ -1,0 +1,27 @@
+# Temporary: finds out why GitHub's servers cannot read Prefectura's table.
+name: Check Prefectura
+
+on:
+  push:
+    branches: [diagnostico-prefectura]
+
+permissions: {}
+
+jobs:
+  connect:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 3
+    steps:
+      - shell: bash
+        run: |
+          try() { curl -sS -o /dev/null -m 25 --connect-timeout 20 -w "http=%{http_code} connect=%{time_connect} tls=%{time_appconnect} total=%{time_total}" "$1" 2>&1 | tr '\n' ' ' || true; }
+          a=$(try https://contenidosweb.prefecturanaval.gob.ar/alturas/)
+          b=$(try https://www.argentina.gob.ar/prefecturanaval)
+          c=$(try https://alerta.ina.gob.ar/pub/mapa)
+          echo "::notice title=Prefectura ${{ matrix.os }}::$a"
+          echo "::notice title=argentina.gob.ar ${{ matrix.os }}::$b"
+          echo "::notice title=INA ${{ matrix.os }}::$c"
