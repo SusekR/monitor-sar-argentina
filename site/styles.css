@@ -810,30 +810,101 @@ h3 {
   font-size: 0.65rem;
 }
 
-.map .leaflet-popup-content-wrapper {
-  border-radius: 0.75rem;
-  box-shadow: var(--floating);
+.map {
+  container-type: inline-size;
 }
 
-.map .leaflet-popup-content {
-  margin: 0.9rem 1rem;
+/* Over the zoom buttons, clear of the credits. */
+.map-card {
+  position: absolute;
+  z-index: 1100;
+  right: 0.5rem;
+  bottom: 1.6rem;
+  left: 0.5rem;
+  display: flex;
+  max-height: calc(100% - 7.5rem);
+  border-radius: 0.75rem;
+  background: var(--color-base-100);
+  box-shadow: var(--floating);
+  color: var(--color-base-content);
   font-size: var(--text-s);
   line-height: 1.4;
+  cursor: auto;
+  outline: 0;
+  scroll-margin: 0.75rem;
+}
+
+.map-card[hidden] {
+  display: none;
+}
+
+.map-card-text {
+  flex: 1;
+  min-width: 0;
+  padding: 0.8rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.map-close {
+  position: absolute;
+  z-index: 1;
+  top: 0.3rem;
+  right: 0.3rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+  cursor: pointer;
+}
+
+.map-close:hover {
+  background: var(--color-base-300);
+}
+
+.map-close:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.map-card h3 {
+  width: 100%;
+  padding-right: 2.5rem;
+}
+
+@container (min-width: 30rem) {
+  .map-card {
+    top: 0.75rem;
+    right: 0.75rem;
+    bottom: auto;
+    left: auto;
+    width: 17.5rem;
+    max-height: calc(100% - 2.75rem);
+  }
+}
+
+.map-chosen .status-icon {
+  outline: 3px solid var(--color-base-content);
+  outline-offset: 2px;
 }
 
 .popup {
-  display: grid;
-  justify-items: start;
-  gap: 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
 }
 
 .popup p {
   margin: 0;
 }
 
-/* At the right, clear of the zoom buttons. */
 .popup .btn {
-  justify-self: end;
+  margin-left: auto;
 }
 
 .popup h3 {
@@ -846,8 +917,19 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
+/* Clipped, or the digits rolling in would show a scroll bar for a moment. */
 .popup .facts {
-  margin-top: 0.4rem;
+  margin-top: 0.2rem;
+  overflow: clip;
+}
+
+.popup .facts > div {
+  gap: 0.75rem;
+  padding-block: 0.18rem;
+}
+
+.popup .facts dd {
+  flex: 0 1 auto;
 }
 
 .town .facts > div:first-child {
@@ -1954,7 +2036,7 @@ h3,
     animation: found 1.4s ease-out;
   }
 
-  .leaflet-popup-content-wrapper {
+  .map-card {
     animation: rise 260ms var(--ease);
   }
 
