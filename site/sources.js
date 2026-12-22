@@ -7,7 +7,6 @@ import { statusIcon } from './lib/icons.js';
 import { formatMetres, formatArgentineTime } from './lib/format.js';
 import { ZARATE, INA_SOURCES, SENSORS } from './lib/focus.js';
 import { atPrefectura } from './lib/prefectura.js';
-import { suddenJump } from './lib/trend.js';
 import { LINKS } from './lib/links.js';
 
 const MODEL_NAMES = {
@@ -88,8 +87,7 @@ function levelsItem(snapshot) {
   );
 }
 
-function heightItem(zarate, { check, history = [] }, { stations, collectedAt }) {
-  const jump = suddenJump(history, Date.parse(collectedAt));
+function heightItem(zarate, { check }, { stations }) {
   const byPeak = stations.filter((station) => station.peak24h).map((station) => station.name);
   const { sensor } = INA_SOURCES[ZARATE];
   const { fromSensor } = zarate;
@@ -101,11 +99,9 @@ function heightItem(zarate, { check, history = [] }, { stations, collectedAt }) 
     ${
       check
         ? `<p><b>Control con otra fuente:</b> el ${formatArgentineTime(check.at)}, Prefectura informó ${formatMetres(check.prefectura)}
-           y el sensor midió ${formatMetres(check.sensor)}. Diferencia: ${formatMetres(Math.abs(check.prefectura - check.sensor))}.
-           ${check.prefectura === check.sensor ? 'Si coinciden al centímetro, puede ser el mismo instrumento: no descarta una falla.' : ''}</p>`
+           y el sensor midió ${formatMetres(check.sensor)}. Diferencia: ${formatMetres(Math.abs(check.prefectura - check.sensor))}.</p>`
         : '<p>No se pudo comparar con Prefectura en esta actualización.</p>'
     }
-    ${jump ? `<p><b>Salto en los datos:</b> el ${formatArgentineTime(jump.at)} el sensor ${jump.change < 0 ? 'bajó' : 'subió'} ${formatMetres(Math.abs(jump.change))} en una hora, más de lo que mueve la marea. Puede ser una falla del sensor.</p>` : ''}
     <p>En este tramo el río sube y baja con la marea todos los días. Por eso comparamos el máximo de las últimas 24 horas con
     el de las 24 anteriores, y no dos momentos sueltos. ${byPeak.length ? `Se calcula así en las estaciones que miden durante todo el día (hoy: ${byPeak.join(', ')}); en las demás, entre dos lecturas.` : ''}</p>
     <p>Verificar: ${link(LINKS.sensor(sensor), 'mediciones del sensor en INA')} · ${link(LINKS.prefectura, 'tabla de Prefectura')}</p>`,

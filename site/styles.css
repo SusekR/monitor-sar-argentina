@@ -224,8 +224,7 @@ h3 {
   font-weight: 700;
 }
 
-.other-state,
-.sensor-note {
+.other-state {
   margin-top: 0.7rem;
   font-size: var(--text-s);
   color: var(--ink-soft);
@@ -397,21 +396,6 @@ h3 {
   color: var(--status-dot);
 }
 
-.town-badges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.35rem;
-}
-
-/* Amber means a Station status, so this one is only an outline. */
-.town-now .badge.jump {
-  border: 1px solid currentColor;
-  background: transparent;
-  color: inherit;
-  text-decoration: none;
-}
-
 .town-now > strong {
   font-weight: 750;
   font-size: clamp(3.4rem, 15vw, 4.5rem);
@@ -420,18 +404,8 @@ h3 {
   white-space: nowrap;
 }
 
-.town-now p:not(.town-next) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.9rem;
-}
-
-.town-now .town-next b {
-  font-size: inherit;
-}
-
-.town-now p:not(.town-next) b {
+.town-now p {
+  font-weight: 700;
   font-size: var(--text-l);
 }
 
@@ -455,8 +429,7 @@ h3 {
   max-width: 100%;
 }
 
-.chart-model,
-.chart-jump {
+.chart-model {
   fill: none;
   stroke-linejoin: round;
 }
@@ -465,12 +438,6 @@ h3 {
   stroke: var(--forecast);
   stroke-width: 2;
   stroke-dasharray: 5 4;
-}
-
-.chart-jump {
-  stroke: var(--ink-soft);
-  stroke-width: 2.5;
-  stroke-dasharray: 2 4;
 }
 
 .chart-range {
@@ -861,17 +828,30 @@ h3 {
   margin: 0;
 }
 
+/* At the right, clear of the zoom buttons. */
+.popup .btn {
+  justify-self: end;
+}
+
 .popup h3 {
   font-size: var(--text-l);
 }
 
-.popup dl {
+.facts {
   width: 100%;
-  margin: 0.4rem 0 0;
+  margin: 0;
   font-variant-numeric: tabular-nums;
 }
 
-.popup dl > div {
+.popup .facts {
+  margin-top: 0.4rem;
+}
+
+.town .facts > div:first-child {
+  border-top: 0;
+}
+
+.facts > div {
   display: flex;
   justify-content: space-between;
   gap: 1.5rem;
@@ -879,12 +859,13 @@ h3 {
   border-top: 1px solid var(--color-base-300);
 }
 
-.popup dt {
+.facts dt {
   color: var(--ink-soft);
 }
 
-.popup dd {
+.facts dd {
   margin: 0;
+  text-align: right;
 }
 
 /* What can make the Focus rise: two causes in words, then the river itself.
