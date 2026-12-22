@@ -9,7 +9,7 @@ import { matchesSearch, matchesOnly, sourcesDiffer } from './lib/filter.js';
 import { groupStations } from './lib/groups.js';
 import { ZARATE, UPSTREAM_IDS, DOWNSTREAM_ID } from './lib/focus.js';
 import { atPrefectura } from './lib/prefectura.js';
-import { changeText, changeDirection, forecastDays, peakAhead, suddenJump } from './lib/trend.js';
+import { changeText, changeDirection, forecastDays, peakAhead } from './lib/trend.js';
 import { chart, chartHour } from './lib/chart.js';
 import { drawChart, runRiver, fillGauges, regroup } from './motion.js';
 import { createMap } from './map.js';
@@ -211,54 +211,39 @@ function renderFocus(town, now) {
   const station = stationById(town.id);
   if (!station) return '';
   const { reading } = station;
-  const jump = station.fromSensor && suddenJump(town.history ?? [], now);
   const next = peakAhead(town.forecast, now);
   return `
     <article class="card town status-${stationStatus(station)}">
       <header class="town-now">
         <div>
           <h2 class="card-title">${escapeHtml(station.name)}</h2>
-          <span class="town-badges">
-            ${jump ? '<a class="badge jump" href="#sensor-note">Salto en el sensor</a>' : ''}
-            <span class="badge">${statusIcon(stationStatus(station))}${escapeHtml(statusLabel(station))}</span>
-          </span>
+          <span class="badge">${statusIcon(stationStatus(station))}${escapeHtml(statusLabel(station))}</span>
         </div>
         <strong>${reading ? formatMetres(reading.height) : '—'}</strong>
-        <p>
-          <b>${distanceToLevel(station) ?? ''}</b>
-          <span>${reading ? `Medido ${formatDataAge(now - Date.parse(reading.observedAt))}` : 'Sin lectura reciente'}</span>
-          ${reading && isOldReading(reading, now) ? oldBadge('Dato viejo') : ''}
-        </p>
-        ${next ? `<p class="town-next">Pronóstico de INA, próximas 24 h: máxima <b>${formatMetres(next.middle)}</b>, ${formatWhen(next.at, now)}</p>` : ''}
+        <p>${distanceToLevel(station) ?? ''}</p>
       </header>
       <div class="card-body">
+        ${factList([
+          ...stationFacts(station, now),
+          ...(next ? [['Máxima en próximas 24 h, según INA', `<b>${formatMetres(next.middle)}</b>, ${formatWhen(next.at, now)}`]] : []),
+        ])}
+        ${prefecturaNote(station, now)}
         <h3>Altura medida y modelo de INA</h3>
         <div class="chart-box" id="chart-box"></div>
-        ${chartKey(town, jump)}
-        ${sensorNote(town, station, now)}
-        ${levelsNote(station)}
+        ${chartKey(town)}
+        <p class="other-levels"><a class="link link-primary" href="#fuentes">Ver fuentes</a></p>
       </div>
     </article>`;
 }
 
 const swatch = (name) => `<svg viewBox="0 0 26 12" width="26" height="12" aria-hidden="true">${name === 'range' ? '<rect class="chart-range" width="26" height="12"/>' : `<path class="chart-${name}" d="M2 6H24"/>`}</svg>`;
 
-function chartKey({ forecast }, jump) {
+function chartKey({ forecast }) {
   const keys = [
     ['line', 'Medido'],
     ...(forecast ? [['model', 'Modelo de INA'], ['range', 'Rango posible']] : []),
-    ...(jump ? [['jump', 'Salto en el sensor']] : []),
   ];
   return `<ul class="chart-key">${keys.map(([name, text]) => `<li>${swatch(name)}${text}</li>`).join('')}</ul>`;
-}
-
-// A step in the line that no tide makes is told where the line is seen, with what INA's
-// model gives for the same hour. Which of the two is right is not for the page to say.
-function sensorNote({ history = [], forecast }, { reading, fromSensor }, now) {
-  const jump = fromSensor && suddenJump(history, now);
-  if (!jump) return '';
-  const model = forecast?.expectedNow == null ? '' : ` En la última medición, el modelo de INA da ${formatMetres(forecast.expectedNow)} y el sensor ${formatMetres(reading.height)}.`;
-  return `<p class="sensor-note" id="sensor-note">El ${formatArgentineTime(jump.at)} el sensor ${jump.change < 0 ? 'bajó' : 'subió'} ${formatMetres(Math.abs(jump.change))} en una hora. Puede ser una falla.${model}</p>`;
 }
 
 // The chart is drawn for the width it has, so its text never shrinks or grows.
@@ -280,7 +265,6 @@ function fitChart(now = Date.now()) {
     read.innerHTML = [
       formatWhen(hour.at, now),
       hour.measured === null ? '' : `Medido <b>${formatMetres(hour.measured)}</b>`,
-      hour.jump === null ? '' : `${signed(hour.jump)} en una hora`,
       hour.model === null ? '' : `Modelo de INA <b>${formatMetres(hour.model)}</b>`,
       hour.low === null || hour.high === null ? '' : `Rango ${plain(hour.low)} a ${formatMetres(hour.high)}`,
     ].filter(Boolean).map((text) => `<span>${text}</span>`).join('');
@@ -412,13 +396,6 @@ function renderStop(station, side, change, period) {
 }
 
 // Under the chart: whose levels the lines are.
-function levelsNote(station) {
-  const other = snapshot.comparison?.differing[station.id];
-  return `<p class="other-levels">
-    Niveles de INA.${other ? ` Los de Prefectura: alerta ${formatMetres(other.alertLevel)}, evacuación ${formatMetres(other.evacuationLevel)}.` : ''}
-    <a class="link link-primary" href="#fuentes">Ver fuentes</a></p>`;
-}
-
 // Prefectura's own figures, where its levels or the status they give are not INA's.
 function prefecturaNote(station, now) {
   const prefectura = atPrefectura(station, snapshot.comparison, now);
@@ -434,25 +411,29 @@ function prefecturaNote(station, now) {
 // Between two daily Readings on these rivers the tide moves as much as a flood.
 const TIDAL = ['RIODELAPLATA', 'LUJAN', 'PARANADELASPALMAS', 'PARANAGUAZU', 'CHANA', 'LATINTA'];
 
-// The same rows in the same order for every Station, so they can be compared.
+// The same rows in the same order for every Station, on the map and on the Focus card, so
+// they can be compared.
+const stationFacts = (station, now) => [
+  ['Alerta', station.alertLevel == null ? 'No publica' : formatMetres(station.alertLevel)],
+  ['Evacuación', station.evacuationLevel == null ? 'No publica' : formatMetres(station.evacuationLevel)],
+  ['Variación en 24 h', signed(station.peak24h ? station.peak24h.change : station.change24h)],
+  ['Medido', station.reading ? `${formatDataAge(now - Date.parse(station.reading.observedAt))}${isOldReading(station.reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}` : '—'],
+];
+
+const factList = (rows) => `<dl class="facts">${rows.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
+
 function renderPopup(station) {
   const { reading } = station;
   const now = Date.now();
   const tidal = !station.peak24h && Number.isFinite(station.change24h) && TIDAL.includes(station.river);
   const place = [riverName(station.river), provinceName(station.province)].filter(Boolean).join(' · ');
-  const rows = [
-    ['Altura', `<b>${reading ? formatMetres(reading.height) : 'Sin lectura'}</b>`],
-    ['Alerta', station.alertLevel == null ? 'No publica' : formatMetres(station.alertLevel)],
-    ['Evacuación', station.evacuationLevel == null ? 'No publica' : formatMetres(station.evacuationLevel)],
-    ['Variación en 24 h', signed(station.peak24h ? station.peak24h.change : station.change24h)],
-    ['Medido', reading ? `${formatDataAge(now - Date.parse(reading.observedAt))}${isOldReading(reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}` : '—'],
-  ];
+  const height = ['Altura', `<b>${reading ? formatMetres(reading.height) : 'Sin lectura'}</b>`];
   return `
     <div class="popup">
       <h3>${escapeHtml(station.name)}</h3>
       <p>${escapeHtml(place)}</p>
       ${badge(station)}
-      <dl>${rows.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
+      ${factList([height, ...stationFacts(station, now)])}
       ${tidal ? '<p class="other-levels">Variación entre dos lecturas sueltas: incluye la marea.</p>' : ''}
       ${sensorLine(station)}
       ${prefecturaNote(station, now)}
