@@ -457,6 +457,40 @@ body[data-view='map'] .list-panel {
   font-size: 0.95rem;
 }
 
+.saved-copy {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  background: #fff3c4;
+  border-bottom: 2px solid #1a1a1a;
+  color: #1a1a1a;
+  font-size: 0.95rem;
+}
+
+.saved-copy[hidden] {
+  display: none;
+}
+
+.map-unavailable {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 1000;
+  max-width: min(22rem, calc(100% - 8rem));
+  padding: 0.4rem 0.7rem;
+  transform: translateX(-50%);
+  border: 2px solid #1a1a1a;
+  border-radius: 6px;
+  background: #fff3c4;
+  color: #1a1a1a;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.map-unavailable[hidden] {
+  display: none;
+}
+
 .old-snapshot[hidden] {
   display: none;
 }

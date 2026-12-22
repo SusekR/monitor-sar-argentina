@@ -13,6 +13,12 @@ import { noticesToShow, renderNotices, noticesSummary } from './notices-view.js'
 
 const SNAPSHOT_URL = 'data/snapshot.json';
 const RERENDER_EVERY_MS = 60 * 1000;
+// A new Snapshot is published every hour; the page looks for it this often,
+// when signal comes back, and when it is opened again after a while.
+const RELOAD_EVERY_MS = 10 * 60 * 1000;
+const RELOAD_ON_RETURN_AFTER_MS = 5 * 60 * 1000;
+// Set by the service worker (sw.js) on a Snapshot served from the phone.
+const SAVED_HEADER = 'x-monitor-guardado';
 // Below this width the list and the map cannot sit side by side.
 const SIDE_BY_SIDE = window.matchMedia('(min-width: 56rem)');
 
@@ -22,6 +28,10 @@ let snapshot = null;
 let selectedId = null;
 let detailId = null;
 let selectedNotice = null;
+// True while the Snapshot on screen is the copy saved on the phone because
+// the network could not be reached.
+let savedCopy = false;
+let lastLoadedAt = 0;
 
 const stationMap = createStationMap($('map'), { onSelect: (id) => select(id, 'map') });
 
@@ -30,6 +40,8 @@ async function loadSnapshot() {
     const response = await fetch(SNAPSHOT_URL, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     snapshot = await response.json();
+    savedCopy = response.headers.get(SAVED_HEADER) === '1';
+    lastLoadedAt = Date.now();
     // Each Station carries its River forecast, when INA publishes one.
     for (const station of snapshot.stations) station.forecast = snapshot.forecasts?.[station.id] ?? null;
     $('load-error').hidden = true;
@@ -40,9 +52,14 @@ async function loadSnapshot() {
     if (!snapshot) {
       $('collected').textContent = 'Sin datos';
       const box = $('load-error');
-      box.textContent =
-        'No se pudieron cargar los datos. Revisá la conexión y volvé a abrir la página.';
+      box.textContent = navigator.onLine
+        ? 'No se pudieron cargar los datos. Se vuelve a intentar solo en unos minutos.'
+        : 'Sin señal y sin datos guardados en este teléfono: abrí el Monitor una vez con señal para poder usarlo sin ella.';
       box.hidden = false;
+    } else {
+      // Keep showing what is on screen, and say it is not the newest.
+      savedCopy = true;
+      render();
     }
   }
 }
@@ -50,6 +67,7 @@ async function loadSnapshot() {
 function render(now = Date.now()) {
   if (!snapshot) return;
   $('collected').textContent = `Datos reunidos el ${formatArgentineTime(snapshot.collectedAt)}`;
+  renderSavedCopy(now);
   renderSnapshotAge(now);
   renderSourceFailures();
 
@@ -65,6 +83,20 @@ function render(now = Date.now()) {
   if (detailId !== null) renderDetailOf(detailId, now);
 }
 
+// Without signal the page shows the Snapshot saved on the phone; say so.
+function renderSavedCopy(now) {
+  const banner = $('saved-copy');
+  const offline = savedCopy || !navigator.onLine;
+  banner.hidden = !offline;
+  document.body.classList.toggle('showing-saved', offline);
+  if (offline) {
+    banner.innerHTML =
+      `<strong>Sin señal.</strong> Se muestran los datos guardados en este teléfono, reunidos el ` +
+      `${formatArgentineTime(snapshot.collectedAt)} (${formatDataAge(snapshotAgeMs(snapshot, now))}). ` +
+      'Se actualizan solos cuando vuelva la señal.';
+  }
+}
+
 // A stopped job would otherwise look like calm rivers.
 function renderSnapshotAge(now) {
   const banner = $('old-snapshot');
@@ -75,7 +107,9 @@ function renderSnapshotAge(now) {
     banner.innerHTML =
       `${clockIcon}<span><strong>Datos viejos.</strong> Se reunieron el ` +
       `${formatArgentineTime(snapshot.collectedAt)}, ${formatDataAge(snapshotAgeMs(snapshot, now))}. ` +
-      'La actualización horaria no está llegando: los ríos pueden haber cambiado.</span>';
+      (savedCopy || !navigator.onLine
+        ? 'Sin señal no llegan datos nuevos: los ríos pueden haber cambiado.</span>'
+        : 'La actualización horaria no está llegando: los ríos pueden haber cambiado.</span>');
   }
 }
 
@@ -309,3 +343,14 @@ SIDE_BY_SIDE.addEventListener('change', () => stationMap.resize());
 
 loadSnapshot();
 setInterval(() => render(), RERENDER_EVERY_MS);
+setInterval(() => loadSnapshot(), RELOAD_EVERY_MS);
+window.addEventListener('online', () => loadSnapshot());
+window.addEventListener('offline', () => snapshot && render());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - lastLoadedAt > RELOAD_ON_RETURN_AFTER_MS) loadSnapshot();
+});
+
+// Saves the page and the last Snapshot on the phone so it opens without signal.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch((error) => console.error(error));
+}

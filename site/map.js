@@ -38,7 +38,12 @@ export function createStationMap(element, { onSelect }) {
     framed = true;
   }
   frameCorridor();
-  L.tileLayer(OSM_TILES, { maxZoom: 18, attribution: OSM_CREDIT }).addTo(map);
+  const baseMap = L.tileLayer(OSM_TILES, { maxZoom: 18, attribution: OSM_CREDIT }).addTo(map);
+
+  // Map images come straight from their sources and need signal; when they
+  // cannot load, a short message says which, instead of an empty map.
+  const unavailable = createUnavailableNotice(map);
+  unavailable.watch(baseMap, 'el mapa base');
 
   // Station markers sit above every area layer.
   map.createPane('notices').style.zIndex = 390;
@@ -59,11 +64,13 @@ export function createStationMap(element, { onSelect }) {
   // CONAE's daily Flood extent, loaded straight from CONAE (ADR 0003).
   const flood = createFloodLayer(map);
   addOverlay(flood.layer, 'Agua en superficie (CONAE)', { legend: flood.panel });
+  unavailable.watch(flood.layer, 'el agua en superficie de CONAE');
 
   // Copernicus GFM's Sentinel-1 radar Flood extent, off by default: sharper
   // and sees through cloud, but the satellite passes only every few days.
   const radar = createRadarLayer(map);
   addOverlay(radar.layer, 'Agua en superficie (radar Sentinel-1)', { on: false, legend: radar.panel });
+  unavailable.watch(radar.water, 'el agua por radar', radar.layer);
 
   // Rain forecast from a model, off by default (ADR 0007). Under the SMN
   // areas so their outlines stay readable.
@@ -74,7 +81,7 @@ export function createStationMap(element, { onSelect }) {
   // IGN reference layers: health facilities, main roads and towns. All start
   // off and load nothing until switched on.
   map.createPane('reference').style.zIndex = 395;
-  createIgnLayers(map, addOverlay);
+  createIgnLayers(map, addOverlay, unavailable);
 
   // Renabap's Settlements, from a file prepared once; off by default.
   map.createPane('settlements').style.zIndex = 385;
@@ -439,6 +446,7 @@ function createRadarLayer(map) {
 
   return {
     layer,
+    water,
     panel,
     setPasses(list) {
       const current = passes[index]?.date;
@@ -558,7 +566,7 @@ const facilityIcon = L.divIcon({
   popupAnchor: [0, -10],
 });
 
-function createIgnLayers(map, addOverlay) {
+function createIgnLayers(map, addOverlay, unavailable) {
   const states = new Map(); // key → message, for the layers switched on
 
   const key = L.control({ position: 'bottomleft' });
@@ -633,6 +641,7 @@ function createIgnLayers(map, addOverlay) {
 
   addOverlay(facilities, IGN_LAYERS.facilities.name, { on: false });
   addOverlay(roads, IGN_LAYERS.roads.name, { on: false });
+  unavailable.watch(roads, 'las rutas del IGN');
   addOverlay(towns, IGN_LAYERS.towns.name, { on: false });
 }
 
@@ -770,4 +779,46 @@ function createSettlementLayer(map) {
   }
 
   return { layer, key };
+}
+
+// Says which map images could not load: without signal, all of them. A layer
+// leaves the message when one of its images loads again or it is switched
+// off; when signal returns, the failed images are asked for again.
+function createUnavailableNotice(map) {
+  const box = L.DomUtil.create('div', 'map-unavailable', map.getContainer());
+  box.setAttribute('role', 'status');
+  box.hidden = true;
+  const failing = new Map(); // name → tile layer
+
+  function draw() {
+    const names = [...failing.keys()];
+    box.hidden = names.length === 0;
+    if (!names.length) return;
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0];
+    box.textContent = navigator.onLine
+      ? `No se pudo cargar ${list}.`
+      : `Sin señal: no se puede cargar ${list}. Los datos de las estaciones siguen disponibles.`;
+  }
+
+  window.addEventListener('online', () => {
+    for (const layer of failing.values()) layer.redraw();
+    draw();
+  });
+  window.addEventListener('offline', draw);
+
+  return {
+    // switch: the layer the Coordinator switches, when it is not the tile layer itself.
+    watch(tiles, name, switchLayer = tiles) {
+      tiles.on('tileerror', () => {
+        failing.set(name, tiles);
+        draw();
+      });
+      tiles.on('tileload', () => {
+        if (failing.delete(name)) draw();
+      });
+      switchLayer.on('remove', () => {
+        if (failing.delete(name)) draw();
+      });
+    },
+  };
 }
