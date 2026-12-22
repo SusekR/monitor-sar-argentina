@@ -47,7 +47,7 @@ export async function createMap(element, stations, describe) {
     pane.style.zIndex = level;
     pane.style.pointerEvents = 'none';
   }
-  show('focus');
+  show('river');
 
   const markers = new Map(stations.map((station) => [station.id, addStation(map, station, describe)]));
   nameFocus(map, stations);
