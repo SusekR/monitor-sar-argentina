@@ -54,6 +54,9 @@
   --water: var(--measured);
   /* Amber is too light for a line or an edge on white. */
   --amber-line: #a87400;
+  /* Under white text: ochre and brick, quieter than the amber and red of the marks. */
+  --panel-alert: #946a10;
+  --panel-evacuation: #a33c3c;
   /* Where the two level lines stand: ALERT_AT and EVACUATION_AT in lib/gauge.js. */
   --alert-at: 40%;
   --evacuation-at: 53.333%;
@@ -132,7 +135,7 @@ input {
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 1rem;
+  scroll-padding-top: calc(var(--strip, 0px) + 1rem);
 }
 
 h2 {
@@ -268,6 +271,27 @@ h3 {
   }
 }
 
+/* The data shown may not be the present: it stays in sight down the whole page. */
+.stale {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  padding-block: 0.6rem;
+  background: var(--color-neutral);
+  color: #fff;
+  font-size: var(--text-m);
+  text-wrap: pretty;
+  box-shadow: var(--rest);
+}
+
+.stale > span {
+  display: block;
+}
+
+.stale-old {
+  background: var(--panel-alert);
+}
+
 /* How many Stations are in each status: the first line of the page, and the way to each list */
 
 .summary {
@@ -334,34 +358,38 @@ h3 {
 .town {
   --panel: var(--color-primary);
   --panel-ink: var(--color-primary-content);
+  --glow: 86%;
+  --shade: 80%;
   overflow: hidden;
   background: var(--color-base-100);
 }
 
 .town.status-evacuation {
-  --panel: var(--color-error);
-  --panel-ink: var(--color-error-content);
+  --panel: var(--panel-evacuation);
+  --glow: 94%;
 }
 
 .town.status-alert {
-  --panel: var(--color-warning);
-  --panel-ink: var(--color-warning-content);
+  --panel: var(--panel-alert);
+  --glow: 98%;
+  --shade: 90%;
 }
 
-.town.status-no-data {
+.town:is(.status-no-data, .town-old) {
   --panel: var(--color-neutral);
   --panel-ink: var(--color-neutral-content);
 }
 
 .town-now {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.35rem;
   padding: 1.4rem 1.5rem;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   padding-bottom: 2.3rem;
-  background: linear-gradient(155deg, color-mix(in srgb, var(--panel) 86%, #fff), var(--panel) 48%, color-mix(in srgb, var(--panel) 80%, #000));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--panel) var(--glow), #fff), var(--panel) 48%, color-mix(in srgb, var(--panel) var(--shade), #000));
   color: var(--panel-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -401,8 +429,109 @@ h3 {
 }
 
 .town-now p {
+  text-wrap: balance;
   font-weight: 700;
   font-size: var(--text-l);
+}
+
+/* From 0 to the Evacuation level. The marks have an edge in the panel's colour, so they are
+   seen both on the water and on the empty part. */
+.town-now > .bar {
+  display: block;
+  position: relative;
+  margin-top: 0.6rem;
+}
+
+.bar-track {
+  position: relative;
+  height: 0.9rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: rgb(255 255 255 / 0.26);
+  box-shadow: inset -3px 0 #fff;
+}
+
+.bar-water {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #fff;
+}
+
+.bar-alert {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+
+.bar-moved {
+  position: absolute;
+  inset-block: 0;
+  background: repeating-linear-gradient(-45deg, var(--panel) 0 2px, rgb(255 255 255 / 0.75) 2px 5px);
+}
+
+.bar-mark {
+  --mark: #fff;
+  width: 3px;
+  border-radius: 1px;
+  background: var(--mark);
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+
+.bar-mark.before {
+  background: repeating-linear-gradient(var(--mark) 0 4px, var(--panel) 4px 6px);
+}
+
+.bar > .bar-mark {
+  position: absolute;
+  inset-block: -0.35rem;
+  margin-left: -1.5px;
+}
+
+.town-now .bar-ends {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  font-size: var(--text-s);
+}
+
+.bar-ends > :first-child {
+  margin-right: auto;
+}
+
+.town-now .bar-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1rem;
+  font-size: var(--text-s);
+  font-weight: 500;
+}
+
+.bar-note .bar-mark {
+  display: inline-block;
+  height: 0.95em;
+  margin-right: 0.45rem;
+  vertical-align: -0.1em;
+}
+
+/* On a narrow phone "Nivel de evacuación" needs the room. */
+@media (max-width: 26rem) {
+  .town-now > div,
+  .town-now .bar-ends {
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+  }
+
+  .town-now .badge {
+    padding-inline: 0.4rem;
+    font-size: 0.78rem;
+  }
+
+  .town-now .bar-ends {
+    font-size: 0.75rem;
+  }
 }
 
 .town .card-body {

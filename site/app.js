@@ -15,9 +15,12 @@ import { drawWhenSeen, runRiver, fillGauges, regroup, rollHeights, rollWhenSeen 
 import { createMap } from './map.js';
 import { renderSources } from './sources.js';
 import { LINKS } from './lib/links.js';
+import { evacuationBar, toEvacuation, sinceYesterday } from './lib/evacuation.js';
+import { snapshotNotice } from './lib/notice.js';
+import { fetchSnapshot, savedSnapshot, isNewer } from './lib/load.js';
 
-const SNAPSHOT_URL = 'data/snapshot.json';
 const RERENDER_EVERY_MS = 60 * 1000;
+const REFRESH_EVERY_MS = 10 * 60 * 1000;
 
 const GROUP_LABELS = {
   evacuation: 'En evacuación',
@@ -53,36 +56,98 @@ let ranked = [];
 const list = { by: 'status', only: 'all', query: '', open: new Set() };
 let map = null;
 
-async function loadSnapshot() {
+let reached = true;
+let loading = false;
+let triedAt = 0;
+
+// Reads the Snapshot again and again while the page is open. The copy kept on the phone is
+// shown when the network fails, or on opening while it takes its time.
+async function refresh() {
+  if (loading) return;
+  loading = true;
+  triedAt = Date.now();
+  const store = await openStore();
+  const useSaved = async () => {
+    const saved = snapshot ? null : await savedSnapshot(store);
+    if (!saved || snapshot) return;
+    reached = false;
+    showSnapshot(saved);
+  };
+  const slow = setTimeout(useSaved, 4000);
   try {
-    const response = await fetch(SNAPSHOT_URL, { cache: 'no-cache' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    snapshot = await response.json();
-    $('load-error').hidden = true;
-    ranked = rankStations(snapshot.stations);
-    render();
-    document.body.classList.add('ready');
-    guideDown();
-    rollHeights(document.querySelectorAll('.town-now > strong, .town .facts b'));
-    runRiver($('river'));
-    showMap();
-    $('sources').innerHTML = renderSources(snapshot);
-    $('fuentes').hidden = false;
+    const next = await fetchSnapshot(fetch, store);
+    reached = true;
+    if (isNewer(next, snapshot)) showSnapshot(next);
+    else renderAge();
   } catch (error) {
     console.error(error);
-    if (!snapshot) {
-      $('collected').textContent = 'Sin datos';
-      document.querySelector('.overview').hidden = true;
-      const box = $('load-error');
-      box.textContent = 'No se pudieron cargar los datos. Revisá la conexión y volvé a abrir la página.';
-      box.hidden = false;
-    }
+    reached = false;
+    await useSaved();
+    if (snapshot) renderAge();
+    else showFailure();
+  } finally {
+    clearTimeout(slow);
+    loading = false;
   }
+}
+
+const openStore = async () => {
+  try {
+    return await caches.open('monitor-sar-snapshot');
+  } catch {
+    return null;
+  }
+};
+
+function showSnapshot(next) {
+  const first = !snapshot;
+  snapshot = next;
+  ranked = rankStations(snapshot.stations);
+  $('load-error').hidden = true;
+  document.querySelector('.overview').hidden = false;
+  render();
+  showSources();
+  if (!first) {
+    map?.update(ranked);
+    return;
+  }
+  document.body.classList.add('ready');
+  guideDown();
+  rollHeights(document.querySelectorAll('.town-now > strong, .town .facts b'));
+  runRiver($('river'));
+  showMap().catch((error) => console.error(error));
+}
+
+function showFailure() {
+  $('collected').textContent = 'Sin datos';
+  document.querySelector('.overview').hidden = true;
+  const box = $('load-error');
+  box.textContent = 'No se pudieron cargar los datos. Revisá la conexión: la página vuelve a probar sola.';
+  box.hidden = false;
+}
+
+// What the person had open stays open.
+function showSources() {
+  const open = [...$('sources').children].map((source) => source.open);
+  $('sources').innerHTML = renderSources(snapshot);
+  [...$('sources').children].forEach((source, i) => (source.open = Boolean(open[i])));
+  $('fuentes').hidden = false;
+}
+
+// How old the Snapshot is, and a strip that stays in sight when it may not be the present.
+function renderAge(now = Date.now()) {
+  $('collected').innerHTML = `<span title="${formatDateTime(snapshot.collectedAt)}">Actualizado ${formatDataAge(now - Date.parse(snapshot.collectedAt))}</span>`;
+  const notice = snapshotNotice(snapshot, now, reached);
+  const strip = $('stale');
+  strip.hidden = !notice;
+  strip.classList.toggle('stale-old', Boolean(notice?.old));
+  strip.innerHTML = notice ? `<span class="wrap"><strong>${notice.title}</strong> ${notice.text}</span>` : '';
+  document.documentElement.style.setProperty('--strip', `${strip.offsetHeight}px`);
 }
 
 function render(now = Date.now()) {
   if (!snapshot) return;
-  $('collected').innerHTML = `<span title="${formatDateTime(snapshot.collectedAt)}">Actualizado ${formatDataAge(now - Date.parse(snapshot.collectedAt))}</span>`;
+  renderAge(now);
   $('summary').innerHTML = renderSummary(ranked);
   $('counts').innerHTML = renderLegend();
   $('chips').innerHTML = renderChips(ranked, now);
@@ -191,15 +256,17 @@ function renderFocus(town, now) {
   if (!station) return '';
   const { reading } = station;
   const next = peakAhead(town.forecast, now);
+  const old = reading && isOldReading(reading, now);
   return `
-    <article class="card town status-${stationStatus(station)}">
+    <article class="card town ${old ? 'town-old' : `status-${stationStatus(station)}`}">
       <header class="town-now" style="--phase:${-(now % 36000)}ms">
         <div>
           <h2 class="card-title">${escapeHtml(station.name)}</h2>
-          <span class="badge">${statusIcon(stationStatus(station))}${escapeHtml(statusLabel(station))}</span>
+          <span class="badge">${old ? 'Dato viejo' : statusIcon(stationStatus(station)) + (stationStatus(station) === 'evacuation' ? 'Nivel de evacuación' : escapeHtml(statusLabel(station)))}</span>
         </div>
         <strong>${reading ? formatMetres(reading.height) : '—'}</strong>
-        <p>${distanceToLevel(station) ?? ''}</p>
+        <p>${toEvacuation(station, now) ?? ''}</p>
+        ${renderBar(station, now)}
       </header>
       <div class="card-body">
         ${factList([
@@ -213,6 +280,38 @@ function renderFocus(town, now) {
         <p class="other-levels"><a class="link link-primary" href="#fuentes">Ver fuentes</a></p>
       </div>
     </article>`;
+}
+
+// The bar from 0 to the Evacuation level. Its figures are also written, so it is only drawn.
+function renderBar(station, now) {
+  const bar = evacuationBar(station, now);
+  if (!bar) return '';
+  const { peak24h, alertLevel, evacuationLevel, reading } = station;
+  const moved = Math.abs((bar.today ?? 0) - (bar.before ?? 0));
+  return `
+    <div class="bar" aria-hidden="true">
+      <div class="bar-track">
+        <span class="bar-water" style="width:${bar.water.toFixed(2)}%"></span>
+        ${bar.alert === null ? '' : `<span class="bar-alert" style="left:${bar.alert.toFixed(2)}%"></span>`}
+      </div>
+      ${
+        bar.today === null
+          ? ''
+          : `<span class="bar-moved" style="left:${Math.min(bar.today, bar.before).toFixed(2)}%;width:${moved.toFixed(2)}%"></span>
+             <i class="bar-mark before" style="left:${bar.before.toFixed(2)}%"></i>
+             <i class="bar-mark" style="left:${bar.today.toFixed(2)}%"></i>`
+      }
+    </div>
+    <div class="bar-ends" aria-hidden="true"><span>0</span>${bar.alert === null ? '' : `<span>Alerta ${plain(alertLevel)}</span>`}<span>Nivel de evacuación ${plain(evacuationLevel)}</span></div>
+    ${
+      bar.old
+        ? `<p>Dato viejo: medido ${formatDataAge(now - Date.parse(reading.observedAt))}</p>
+           <p class="bar-note">No muestra la situación actual</p>`
+        : bar.today === null
+          ? ''
+          : `<p>${sinceYesterday(peak24h)}</p>
+             <p class="bar-note"><span><i class="bar-mark"></i>Máxima de 24 h: ${formatMetres(peak24h.height)}</span> <span><i class="bar-mark before"></i>Ayer: ${formatMetres(peak24h.height - peak24h.change)}</span></p>`
+    }`;
 }
 
 const swatch = (name) => `<svg viewBox="0 0 26 12" width="26" height="12" aria-hidden="true">${name === 'range' ? '<rect class="chart-range" width="26" height="12"/>' : `<path class="chart-${name}" d="M2 6H24"/>`}</svg>`;
@@ -382,8 +481,8 @@ const TIDAL = ['RIODELAPLATA', 'LUJAN', 'PARANADELASPALMAS', 'PARANAGUAZU', 'CHA
 // The same rows in the same order for every Station, on the map and on the Focus card, so
 // they can be compared.
 const stationFacts = (station, now) => [
-  ['Alerta', station.alertLevel == null ? 'No publica' : formatMetres(station.alertLevel)],
-  ['Evacuación', station.evacuationLevel == null ? 'No publica' : formatMetres(station.evacuationLevel)],
+  ['Nivel de alerta', station.alertLevel == null ? 'No publica' : formatMetres(station.alertLevel)],
+  ['Nivel de evacuación', station.evacuationLevel == null ? 'No publica' : formatMetres(station.evacuationLevel)],
   ['Variación en 24 h', signed(station.peak24h ? station.peak24h.change : station.change24h)],
   ['Medido', station.reading ? `${formatDataAge(now - Date.parse(station.reading.observedAt))}${isOldReading(station.reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}` : '—'],
 ];
@@ -553,7 +652,8 @@ function guideDown() {
   const section = document.querySelector('.map-section');
   if (!more || !section) return;
   const top = (el) => el.getBoundingClientRect().top;
-  const chartAhead = () => $('chart-title') && top($('chart-title')) > 60;
+  // Beyond where a jump leaves it, which is under the strip of old data when there is one.
+  const chartAhead = () => $('chart-title') && top($('chart-title')) > $('stale').offsetHeight + 60;
   const update = () => {
     more.hidden = top(section) < innerHeight * 0.4;
     more.setAttribute('aria-label', chartAhead() ? 'Bajar al gráfico' : 'Bajar al mapa');
@@ -574,5 +674,17 @@ addEventListener('resize', () => {
   fitChart();
 });
 
-loadSnapshot();
-setInterval(() => render(), RERENDER_EVERY_MS);
+refresh();
+// A phone stops these clocks while the page is hidden, so coming back asks again too.
+setInterval(() => {
+  render();
+  if (!reached || Date.now() - triedAt >= REFRESH_EVERY_MS) refresh();
+}, RERENDER_EVERY_MS);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  render();
+  if (!reached || Date.now() - triedAt >= RERENDER_EVERY_MS) refresh();
+});
+addEventListener('online', refresh);
+
+navigator.serviceWorker?.register('sw.js').catch((error) => console.warn(error));
