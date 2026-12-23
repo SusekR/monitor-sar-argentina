@@ -11,3 +11,4 @@ The page must open on a phone with no signal and show the last Snapshot it loade
 
 - The code is readable by anyone. This is acceptable because every source is public and the project holds no passwords or keys. Nothing secret may ever be committed.
 - GitHub's timed jobs can start several minutes late, and GitHub switches them off after 60 days without repository activity. The job needs a guard against the second.
+- To open without signal, a service worker (`site/sw.js`) keeps the page's files and the page keeps the last Snapshot (`site/lib/load.js`). The network always goes first, so nobody is left on an old version. It works from the second visit on, or once the first has finished loading. A new file of the page must be added to the list in `sw.js`; a test checks it.

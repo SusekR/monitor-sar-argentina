@@ -24,7 +24,8 @@ const CARD_BOUNDS = [[-5, -80], [-55, -36]];
 
 const line = (color, weight, extra) => ({ color, weight, interactive: false, ...extra });
 
-export async function createMap(element, stations, describe) {
+export async function createMap(element, given, describe) {
+  let stations = given;
   const map = L.map(element, {
     zoomControl: false,
     scrollWheelZoom: false,
@@ -53,8 +54,14 @@ export async function createMap(element, stations, describe) {
   show('river');
 
   const card = createCard(map, describe);
-  const markers = new Map(stations.map((station) => [station.id, addStation(map, station, card)]));
-  nameFocus(map, stations);
+  const layer = L.layerGroup().addTo(map);
+  let markers = new Map();
+  const place = () => {
+    layer.clearLayers();
+    markers = new Map(stations.map((station) => [station.id, addStation(layer, station, card)]));
+  };
+  place();
+  nameFocus(map, () => stations);
   // After the names of the Stations, which come first where there is no room for both.
   namePlaces(map);
   document.fonts?.ready.then(() => map.fire('moveend'));
@@ -66,6 +73,15 @@ export async function createMap(element, stations, describe) {
     .catch((error) => console.error(error));
 
   return {
+    // A new Snapshot: the same view and the same open card, with the new heights.
+    update(next) {
+      stations = next;
+      const focused = [...markers].find(([, marker]) => marker?.getElement() === document.activeElement)?.[0];
+      place();
+      card.update(stations, markers);
+      markers.get(focused)?.getElement().focus({ preventScroll: true });
+      map.fire('zoomend').fire('moveend');
+    },
     show(view) {
       card.close();
       show(view, true);
@@ -99,6 +115,7 @@ function createCard(map, describe) {
   text.addEventListener('scroll', hint, { passive: true });
   more.addEventListener('click', () => text.scrollTo({ top: text.scrollHeight, behavior: 'smooth' }));
   let chosen = null;
+  let chosenId = null;
 
   const mark = (marker, on) => {
     marker.getElement().classList.toggle('map-chosen', on);
@@ -131,6 +148,7 @@ function createCard(map, describe) {
   const open = (station, marker, zoom) => {
     if (chosen) mark(chosen, false);
     chosen = marker;
+    chosenId = station.id;
     mark(marker, true);
     text.innerHTML = describe(station);
     text.scrollTop = 0;
@@ -147,6 +165,22 @@ function createCard(map, describe) {
     rollHeights(text.querySelectorAll('.facts b'));
   };
 
+  const update = (stations, markers) => {
+    if (!chosen) return;
+    const station = stations.find(({ id }) => id === chosenId);
+    const marker = markers.get(chosenId);
+    if (!station || !marker) {
+      chosen = null;
+      card.hidden = true;
+      map.setMaxBounds(BOUNDS);
+      return;
+    }
+    chosen = marker;
+    mark(marker, true);
+    text.innerHTML = describe(station);
+    hint();
+  };
+
   card.firstChild.addEventListener('click', close);
   frame.addEventListener('keydown', ({ key }) => key === 'Escape' && close());
   map.on('click', close);
@@ -155,7 +189,7 @@ function createCard(map, describe) {
     hint();
     reveal(chosen, false);
   });
-  return { open, close };
+  return { open, close, update };
 }
 
 function drawBase(map, { land, provinces, states, lakes, rivers, delta }) {
@@ -204,7 +238,7 @@ function namePlaces(map) {
   update();
 }
 
-function addStation(map, station, card) {
+function addStation(layer, station, card) {
   if (!station.position) return null;
   const status = stationStatus(station);
   const focus = FOCUS_IDS.includes(station.id);
@@ -214,7 +248,7 @@ function addStation(map, station, card) {
       pane: 'halos',
       interactive: false,
       keyboard: false,
-    }).addTo(map);
+    }).addTo(layer);
   }
   // Wider than the circle it shows, so a finger can hit it.
   const size = 26;
@@ -229,7 +263,7 @@ function addStation(map, station, card) {
     alt: `${station.name}: ${statusLabel(station)}`,
     zIndexOffset: restingZ,
     restingZ,
-  }).addTo(map);
+  }).addTo(layer);
   marker.on('click', () => card.open(station, marker));
   marker.on('keypress', ({ originalEvent }) => originalEvent.key === 'Enter' && card.open(station, marker));
   return marker;
@@ -238,7 +272,7 @@ function addStation(map, station, card) {
 const OFFSETS = { left: [-12, 0], right: [12, 0], bottom: [0, 12] };
 
 // Names only for the Focus and the Stations that lead to it.
-function nameFocus(map, stations) {
+function nameFocus(map, stationsNow) {
   const names = L.layerGroup().addTo(map);
   const name = (station, text, direction, focus) =>
     L.tooltip([station.position.lat, station.position.lon], {
@@ -253,7 +287,7 @@ function nameFocus(map, stations) {
     names.clearLayers();
     const close = map.getZoom() >= CLOSE_ZOOM;
     const all = map.getZoom() >= ALL_NAMES_ZOOM;
-    for (const station of stations) {
+    for (const station of stationsNow()) {
       if (!station.position) continue;
       if (UPSTREAM_IDS.includes(station.id) && (all || FAR_NAMES.includes(station.name))) {
         name(station, station.name, 'left', false);
