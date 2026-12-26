@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compareLevels, prefecturaId, readPrefectura, readTime } from '../job/prefectura.js';
 import { modelFit } from '../job/ina.js';
 import { LAST_COMPARISON } from '../job/last-comparison.js';
-import { atPrefectura } from '../site/lib/prefectura.js';
+import { joinSources } from '../site/lib/prefectura.js';
 import { differences, renderSources } from '../site/sources.js';
 
 // One row as Prefectura writes it, 21 December 2026.
@@ -39,17 +39,49 @@ test('a Station whose id INA leaves out is matched by hand', () => {
   assert.equal(prefecturaId({ id: 40, id_externo: '340' }), '340');
 });
 
-test('Prefectura gives its own status with its own height, unless that is old', () => {
-  const now = Date.parse('2026-12-22T01:00:00Z');
-  const goya = { id: 23, alertLevel: 5.2, evacuationLevel: 5.7, reading: { height: 5.68, observedAt: '2026-12-21T03:00:00Z' } };
-  const scale = (observedAt) => ({ scales: { 23: { alertLevel: 5.2, evacuationLevel: 5.7, height: 5.73, observedAt } } });
-  const today = atPrefectura(goya, scale('2026-12-22T00:00:00Z'), now);
-  assert.deepEqual([today.status, today.sameLevels, today.differs], ['evacuation', true, true]);
-  const old = atPrefectura(goya, scale('2026-12-18T00:00:00Z'), now);
-  assert.deepEqual([old.status, old.reading, old.differs], ['alert', null, false]);
-  const newer = { ...goya, reading: { height: 5.6, observedAt: '2026-12-22T00:30:00Z' } };
-  assert.equal(atPrefectura(newer, scale('2026-12-22T00:00:00Z'), now).status, 'alert');
-  assert.equal(atPrefectura({ ...goya, id: 1 }, scale('2026-12-22T00:00:00Z'), now), null);
+const joined = (id, ina, prefectura) => {
+  const reading = ina.height == null ? null : { height: ina.height, observedAt: ina.at };
+  const [alertLevel, evacuationLevel] = ina.levels;
+  return joinSources(
+    { id, alertLevel, evacuationLevel, reading, change24h: 0.1 },
+    { scales: { [id]: { alertLevel: prefectura.levels[0], evacuationLevel: prefectura.levels[1], height: prefectura.height, observedAt: prefectura.at } } },
+  );
+};
+const midnight = '2026-12-25T03:00:00.000Z';
+const noon = '2026-12-25T15:00:00.000Z';
+
+test('the newest height of the two is shown, with its source', () => {
+  const concordia = joined(79, { height: 10.9, at: midnight, levels: [11, 12.5] }, { height: 11.34, at: noon, levels: [11, 12.5] });
+  assert.deepEqual([concordia.status, concordia.reading.source, concordia.differs], ['alert', 'Prefectura', false]);
+  const libertad = joined(10, { height: 31.6, at: midnight, levels: [29, 31] }, { height: 29.9, at: noon, levels: [29, 31] });
+  assert.equal(libertad.status, 'alert');
+  const newer = joined(52, { height: 0.99, at: noon, levels: [3, 3.5] }, { height: 1.2, at: midnight, levels: [3, 3.5] });
+  assert.deepEqual([newer.reading.height, newer.reading.source], [0.99, 'INA']);
+});
+
+test('Prefectura gives the levels; where INA gives a worse status, that one is shown', () => {
+  const victoria = joined(32, { height: 5.18, at: midnight, levels: [4.6, 5.9] }, { height: 5.18, at: noon, levels: [4.6, 4.9] });
+  assert.deepEqual([victoria.status, victoria.levelsFrom, victoria.evacuationLevel, victoria.differs], ['evacuation', 'Prefectura', 4.9, true]);
+  const empedrado = joined(21, { height: 6.75, at: midnight, levels: [6.5, 6.7] }, { height: 6.74, at: noon, levels: [6.5, 7] });
+  assert.deepEqual([empedrado.status, empedrado.levelsFrom, empedrado.evacuationLevel, empedrado.differs], ['evacuation', 'INA', 6.7, true]);
+});
+
+test('Zárate always goes by the levels of Prefectura', () => {
+  const zarate = joined(40, { height: 2.1, at: noon, levels: [2, 2.2] }, { height: 2.05, at: midnight, levels: [2.2, 2.45] });
+  assert.deepEqual([zarate.status, zarate.alertLevel, zarate.evacuationLevel], ['normal', 2.2, 2.45]);
+  assert.deepEqual([zarate.ina.status, zarate.differs], ['alert', true]);
+});
+
+test('a height INA gives from another zero is left out, with its changes', () => {
+  const federacion = joined(76, { height: 32.56, at: noon, levels: [3.9, 4.2] }, { height: 1.67, at: midnight, levels: [3.9, 4.2] });
+  assert.deepEqual([federacion.status, federacion.reading.height, federacion.otherScale, federacion.change24h], ['normal', 1.67, true, null]);
+});
+
+test('without Prefectura, or where it has no levels, INA is used', () => {
+  const alone = joinSources({ id: 60, alertLevel: 5, evacuationLevel: 6, reading: { height: 5.5, observedAt: noon } }, { scales: {} });
+  assert.deepEqual([alone.status, alone.levelsFrom, alone.prefectura, alone.differs], ['alert', 'INA', null, false]);
+  const bare = joined(1, { height: 5.5, at: midnight, levels: [5, 6] }, { height: 5.6, at: noon, levels: [null, null] });
+  assert.deepEqual([bare.status, bare.levelsFrom, bare.differs], ['alert', 'INA', false]);
 });
 
 test('the fit is the mean gap between the model and the sensor', () => {
@@ -67,7 +99,7 @@ const comparison = { readAt: '2026-12-22T00:00:00Z', compared: 75, differing: {
 
 test('differences put Zárate first and tell when the status would change', () => {
   const list = differences({ stations: [victoria, zarate], comparison });
-  assert.deepEqual(list.map((d) => [d.station.name, d.changes]), [['Zárate', false], ['Victoria', true]]);
+  assert.deepEqual(list.map((d) => [d.name, d.differs]), [['Zárate', false], ['Victoria', true]]);
 });
 
 test('the sources section stands without the optional parts, and with the kept comparison', () => {
