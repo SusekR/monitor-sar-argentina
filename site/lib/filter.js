@@ -1,6 +1,5 @@
 import { riverName, provinceName } from './names.js';
 import { stationStatus } from './status.js';
-import { atPrefectura } from './prefectura.js';
 
 // Without accents or case, so "parana" finds "Paraná".
 const plain = (text) =>
@@ -18,14 +17,11 @@ export function matchesSearch(station, query) {
     .every((word) => text.includes(word));
 }
 
-// Prefectura's levels, or the status its data give, are not INA's.
-export function sourcesDiffer(station, comparison, now) {
-  const prefectura = atPrefectura(station, comparison, now);
-  return Boolean(prefectura && (!prefectura.sameLevels || prefectura.differs));
-}
+// Prefectura's levels, or the status they give, are not INA's (see joinSources).
+export const sourcesDiffer = (station) => Boolean(station.differs || station.sameLevels === false);
 
 // `only`: 'all', a Station status, or 'differ'.
-export function matchesOnly(station, only, comparison, now) {
+export function matchesOnly(station, only) {
   if (only === 'all') return true;
-  return only === 'differ' ? sourcesDiffer(station, comparison, now) : stationStatus(station) === only;
+  return only === 'differ' ? sourcesDiffer(station) : stationStatus(station) === only;
 }

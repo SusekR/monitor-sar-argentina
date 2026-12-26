@@ -1,4 +1,4 @@
-// How far Zárate is from INA's Evacuation level: a bar from 0 to that level, filled up to the
+// How far Zárate is from its Evacuation level: a bar from 0 to that level, filled up to the
 // latest Reading, with a tick at the Alert level. Two marks tell whether the water gained or
 // lost ground: the highest height of the last 24 hours and that of the 24 before. Never two
 // loose Readings, since the tide moves them (ADR 0009).
@@ -34,9 +34,10 @@ export function toEvacuation({ reading, evacuationLevel }, now) {
   return `${old ? 'Faltaban' : 'Faltan'} ${formatMetres(left)} para el nivel de evacuación`;
 }
 
-export function sinceYesterday(peak24h) {
+// It names the peak: it stands near the latest height, which moves with the tide.
+export function peakChange(peak24h) {
   if (!isNumber(peak24h?.change)) return null;
   const { change } = peak24h;
-  if (change === 0) return 'Igual que ayer';
-  return `${change > 0 ? '▲ Subió' : '▼ Bajó'} ${formatMetres(Math.abs(change))} respecto de ayer`;
+  if (change === 0) return 'La máxima de 24 h no cambió';
+  return `${change > 0 ? '▲ La máxima de 24 h subió' : '▼ La máxima de 24 h bajó'} ${formatMetres(Math.abs(change))}`;
 }

@@ -1,27 +1,68 @@
-// What Prefectura Naval itself publishes for a Station, read beside INA's. The Station
-// status of the page never comes from here (ADR 0004); this says where the two differ.
+// Joins what Prefectura Naval and INA publish for each Station (ADR 0011).
+//
+// The height is the newest of the two. The levels are Prefectura's, or INA's where it publishes
+// none. Where INA's levels put that same height in a worse status, the worse one is shown, with
+// the levels it comes from, except in the Focus, which always goes by Prefectura's.
 
-import { stationStatus } from './status.js';
-import { isOldReading } from './age.js';
+import { STATUSES, levelStatus } from './status.js';
+import { FOCUS_IDS } from './focus.js';
 
-// { alertLevel, evacuationLevel, reading, status, sameLevels, differs } or null when
-// Prefectura has no scale there or it could not be read. The status takes Prefectura's
-// levels and its own latest height, or the height on the page where that one is newer.
-export function atPrefectura(station, comparison, now) {
+const HOUR = 60 * 60 * 1000;
+// Two heights of one scale are never this far apart: INA's is then measured from another zero.
+// It happens at Federación, where INA gives the reservoir's height with the town's levels.
+const OTHER_SCALE = 20;
+// INA's changes are not told beside a height this much newer.
+const CHANGES_LAST = 36 * HOUR;
+
+const has = ({ alertLevel, evacuationLevel }) => alertLevel != null || evacuationLevel != null;
+const worse = (a, b) => STATUSES.indexOf(a) < STATUSES.indexOf(b);
+
+// The Station with the height, levels and status the page shows, and beside them:
+// `levelsFrom`, `prefectura` (null where it has no scale) and `ina`, each with its own levels
+// and reading and the status its levels give the height shown; `sameLevels`; `differs`, when
+// those two statuses are not the same; and `otherScale`, when INA's height had to be left out.
+export function joinSources(station, comparison) {
   const scale = comparison?.scales?.[station.id] ?? comparison?.differing?.[station.id];
-  if (!scale) return null;
+  const { alertLevel: inaAlert = null, evacuationLevel: inaEvacuation = null } = station;
+  const ina = {
+    alertLevel: inaAlert,
+    evacuationLevel: inaEvacuation,
+    reading: station.reading ? { ...station.reading, source: 'INA' } : null,
+  };
+  if (!scale) {
+    const status = levelStatus(ina);
+    return { ...station, reading: ina.reading, levelsFrom: 'INA', status, ina: { ...ina, status }, prefectura: null, sameLevels: true, differs: false, otherScale: false };
+  }
+
   const { alertLevel = null, evacuationLevel = null, height = null, observedAt = null } = scale;
-  const own = height !== null && observedAt ? { height, observedAt } : null;
-  const reading = own && !isOldReading(own, now) ? own : null;
-  // Of its height and the page's, the status takes the newer one.
-  const newer = reading && !(station.reading && station.reading.observedAt > reading.observedAt) ? reading : station.reading;
-  const status = stationStatus({ alertLevel, evacuationLevel, reading: newer });
-  return {
+  const prefectura = {
     alertLevel,
     evacuationLevel,
+    reading: height !== null && observedAt ? { height, observedAt, source: 'Prefectura' } : null,
+  };
+  const otherScale = Boolean(ina.reading && prefectura.reading && Math.abs(ina.reading.height - height) > OTHER_SCALE);
+  const usable = otherScale ? null : ina.reading;
+  const reading = !usable || (prefectura.reading && prefectura.reading.observedAt >= (usable.observedAt ?? '')) ? prefectura.reading : usable;
+
+  prefectura.status = levelStatus({ ...prefectura, reading });
+  ina.status = levelStatus({ ...ina, reading });
+  const differs = ina.status !== prefectura.status && ina.status !== 'no-data' && prefectura.status !== 'no-data';
+  const byIna = !has(prefectura) || (differs && worse(ina.status, prefectura.status) && !FOCUS_IDS.includes(station.id));
+  const shown = byIna ? ina : prefectura;
+  const late = otherScale || (reading?.source === 'Prefectura' && usable && Date.parse(reading.observedAt) - Date.parse(usable.observedAt) > CHANGES_LAST);
+
+  return {
+    ...station,
+    alertLevel: shown.alertLevel,
+    evacuationLevel: shown.evacuationLevel,
     reading,
-    status,
-    sameLevels: alertLevel === (station.alertLevel ?? null) && evacuationLevel === (station.evacuationLevel ?? null),
-    differs: status !== 'no-data' && status !== stationStatus(station),
+    status: shown.status,
+    levelsFrom: byIna ? 'INA' : 'Prefectura',
+    ...(late ? { peak24h: null, change24h: null, change7d: null } : {}),
+    ina,
+    prefectura,
+    sameLevels: alertLevel === inaAlert && evacuationLevel === inaEvacuation,
+    differs,
+    otherScale,
   };
 }

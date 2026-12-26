@@ -1,4 +1,4 @@
-// The Focus town's height, hour by hour, against INA's two levels: what the sensor measured
+// The Focus town's height, hour by hour, against Prefectura's two levels: what the sensor measured
 // over the last seven days, solid, and what INA's model gives for those days and the next
 // ones, dashed, with INA's own range for the hours to come. Drawn in real pixels for the
 // width it gets, so its text keeps its size on any screen.

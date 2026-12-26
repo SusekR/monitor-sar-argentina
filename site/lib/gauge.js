@@ -1,4 +1,4 @@
-// The gauge drawn on each Station: a straight scale in metres on which INA's
+// The gauge drawn on each Station: a straight scale in metres on which the
 // Alert level and Evacuation level always fall in the same two places, so the
 // two lines run unbroken down the list. Its unit is the distance between the
 // Station's own two levels, so only the side of a line the water is on can be
