@@ -1,9 +1,9 @@
-import { STATUSES, stationStatus, levelStatus, statusLabel, hasLevels } from './lib/status.js';
+import { STATUSES, stationStatus, levelStatus, statusLabel } from './lib/status.js';
 import { rankStations } from './lib/ranking.js';
 import { formatMetres, formatDataAge, formatArgentineTime, formatDateTime, formatDay, formatWhen } from './lib/format.js';
 import { statusIcon } from './lib/icons.js';
 import { riverName, provinceName } from './lib/names.js';
-import { gauge, distanceToLevel } from './lib/gauge.js';
+import { EVACUATION_AT, byNearness, gauge, distanceToLevel } from './lib/gauge.js';
 import { isOldReading } from './lib/age.js';
 import { matchesSearch, matchesOnly, sourcesDiffer } from './lib/filter.js';
 import { groupStations } from './lib/groups.js';
@@ -11,7 +11,7 @@ import { ZARATE, UPSTREAM_IDS, DOWNSTREAM_ID } from './lib/focus.js';
 import { joinSources } from './lib/prefectura.js';
 import { changeText, changeDirection, forecastDays, peakAhead } from './lib/trend.js';
 import { chart, chartHour } from './lib/chart.js';
-import { drawWhenSeen, runRiver, fillGauges, regroup, rollHeights, rollWhenSeen } from './motion.js';
+import { drawChart, drawWhenSeen, runRiver, fillGauges, regroup, rollHeights, rollWhenSeen } from './motion.js';
 import { createMap } from './map.js';
 import { renderSources } from './sources.js';
 import { LINKS } from './lib/links.js';
@@ -53,7 +53,7 @@ const escapeHtml = (text) =>
 
 let snapshot = null;
 let ranked = [];
-const list = { by: 'status', only: 'all', query: '', open: new Set() };
+const list = { by: 'status', only: 'all', query: '', open: new Set(['evacuation']), stations: new Set() };
 let map = null;
 
 let reached = true;
@@ -202,16 +202,18 @@ const narrowed = () => list.query.trim() !== '' || list.only !== 'all';
 // One closed group per status, river or province. A search or a filter opens the groups it
 // finds something in; clearing it brings back the ones the person had open.
 function renderGroups(now = Date.now()) {
-  const found = ranked.filter((station) => matchesSearch(station, list.query) && matchesOnly(station, list.only));
+  const found = byNearness(ranked.filter((station) => matchesSearch(station, list.query) && matchesOnly(station, list.only)));
   const searching = narrowed();
   const focused = document.activeElement?.closest?.('.group')?.dataset.key;
+  const focusedStation = document.activeElement?.matches?.('.station summary') && document.activeElement.closest('.station').dataset.id;
 
   $('groups').innerHTML = groupStations(found, list.by)
     .map((group) => renderGroup(group, searching || list.open.has(group.key), now))
     .join('');
   if (focused !== undefined) {
-    [...$('groups').children].find((el) => el.dataset.key === focused)?.querySelector('summary').focus();
+    [...$('groups').children].find((el) => el.dataset.key === focused)?.querySelector(focusedStation ? `[data-id="${focusedStation}"] summary` : 'summary')?.focus({ preventScroll: true });
   }
+  for (const id of list.stations) drawStation(id, now);
 
   const text = searching ? `${found.length} de ${ranked.length} estaciones` : '';
   if ($('shown').textContent !== text) $('shown').textContent = text;
@@ -288,30 +290,23 @@ function renderBar(station, now) {
   const bar = evacuationBar(station, now);
   if (!bar) return '';
   const { peak24h, alertLevel, evacuationLevel, reading } = station;
-  const moved = Math.abs((bar.today ?? 0) - (bar.before ?? 0));
   return `
     <div class="bar" aria-hidden="true">
+      ${bar.alert === null ? '' : `<p class="bar-over" style="right:${(100 - bar.alert).toFixed(2)}%">Nivel de alerta ${plain(alertLevel)}<i></i></p>`}
       <div class="bar-track">
-        <span class="bar-water" style="width:${bar.water.toFixed(2)}%"></span>
         ${bar.alert === null ? '' : `<span class="bar-alert" style="left:${bar.alert.toFixed(2)}%"></span>`}
+        <span class="bar-water" style="width:${bar.water.toFixed(2)}%">${bar.water > 32 ? `${bar.old ? 'Medido' : 'Ahora'} ${plain(reading.height)}` : ''}</span>
       </div>
-      ${
-        bar.today === null
-          ? ''
-          : `<span class="bar-moved" style="left:${Math.min(bar.today, bar.before).toFixed(2)}%;width:${moved.toFixed(2)}%"></span>
-             <i class="bar-mark before" style="left:${bar.before.toFixed(2)}%"></i>
-             <i class="bar-mark" style="left:${bar.today.toFixed(2)}%"></i>`
-      }
+      <p class="bar-ends"><span>0</span><span>Nivel de evacuación ${plain(evacuationLevel)}</span></p>
     </div>
-    <div class="bar-ends" aria-hidden="true"><span>0</span>${bar.alert === null ? '' : `<span>Alerta ${plain(alertLevel)}</span>`}<span>Nivel de evacuación ${plain(evacuationLevel)}</span></div>
     ${
       bar.old
         ? `<p>Dato viejo: medido ${formatDataAge(now - Date.parse(reading.observedAt))}</p>
            <p class="bar-note">No muestra la situación actual</p>`
-        : bar.today === null
+        : !Number.isFinite(peak24h?.change)
           ? ''
           : `<p>${peakChange(peak24h)}</p>
-             <p class="bar-note"><span><i class="bar-mark"></i>Máxima de 24 h: ${formatMetres(peak24h.height)}${atHour(peak24h.at, now)}</span> <span><i class="bar-mark before"></i>24 h anteriores: ${formatMetres(peak24h.height - peak24h.change).replace(' ', '&nbsp;')}${atHour(peak24h.beforeAt, now)}</span></p>`
+             <p class="bar-note"><span>Máxima de 24 h: ${formatMetres(peak24h.height)}${atHour(peak24h.at, now)}</span> <span>24 h anteriores: ${formatMetres(peak24h.height - peak24h.change).replace(' ', '&nbsp;')}${atHour(peak24h.beforeAt, now)}</span></p>`
     }`;
 }
 
@@ -334,8 +329,13 @@ function fitChart(now = Date.now()) {
   const station = town && stationById(town.id);
   if (!box || !station) return;
   const { alertLevel, evacuationLevel } = station;
+  drawInto(box, { ...town, alertLevel, evacuationLevel }, now);
+  drawWhenSeen(box);
+}
+
+// A chart in its box, to be read hour by hour with a finger or the mouse.
+function drawInto(box, subject, now) {
   const width = Math.round(box.clientWidth);
-  const subject = { ...town, alertLevel, evacuationLevel };
   box.innerHTML = `${chart(subject, now, width)}<span class="chart-read" aria-hidden="true" hidden></span>`;
   box.hidden = !box.querySelector('.chart');
   const read = box.querySelector('.chart-read');
@@ -359,7 +359,6 @@ function fitChart(now = Date.now()) {
     box.classList.remove('reading');
   };
   box.classList.remove('reading');
-  drawWhenSeen(box);
 }
 
 // Two tables side by side, each as its source publishes it. The page adds no reading of
@@ -541,77 +540,137 @@ async function showMap() {
   }
 }
 
+// One Station: its bar, and once pressed its last seven days and the rest of what is known.
 function renderStation(station, now) {
+  const { id, reading } = station;
   const status = stationStatus(station);
-  const place = [riverName(station.river), provinceName(station.province)].filter(Boolean).join(' · ');
-  const reading = station.reading;
-  const distance = distanceToLevel(station);
-  const notes = sensorLine(station) + sourcesNote(station);
-
+  const province = provinceName(station.province);
+  const change = station.peak24h ? station.peak24h.change : station.change24h;
+  const direction = changeDirection(change);
+  const levels = [
+    station.alertLevel == null ? '' : `Alerta ${plain(station.alertLevel)}`,
+    station.evacuationLevel == null ? '' : `Evacuación ${plain(station.evacuationLevel)}`,
+  ].filter(Boolean).join(' · ');
   return `
-    <li class="list-row station status-${status}" data-id="${station.id}">
-      <div class="station-status">
-        <span class="badge ${BADGES[status]}">${escapeHtml(statusLabel(station))}</span>
-        ${distance ? `<span class="distance">${distance}</span>` : ''}
-      </div>
-      <div class="station-main">
-        <h4>${station.position ? `<button type="button" data-map="${station.id}" title="Ver en el mapa">${escapeHtml(station.name)}</button>` : escapeHtml(station.name)}</h4>
-        <p>${escapeHtml(place)}</p>
-      </div>
-      ${notes ? `<div class="station-notes">${notes}</div>` : ''}
-      <div class="station-levels">${renderLevels(station)}</div>
-      <div class="station-reading">
-        <strong>${reading ? formatMetres(reading.height) : '—'}</strong>
-        ${
-          reading
-            ? `<span>${formatWhen(reading.observedAt, now)}</span>
-               <span>${sourceName(station)}, ${formatDataAge(now - Date.parse(reading.observedAt))}</span>
-               ${isOldReading(reading, now) ? oldBadge('Dato viejo') : ''}`
-            : '<span>sin lectura reciente</span>'
-        }
-      </div>
+    <li class="station status-${status}" data-id="${id}">
+      <details${list.stations.has(id) ? ' open' : ''}>
+        <summary>
+          <span class="station-name"><strong>${escapeHtml(station.name)}</strong> ${escapeHtml(province ?? '')}${list.by === 'status' ? '' : ` ${badge(station)}`}</span>
+          <span class="station-trend"><span aria-hidden="true">${direction ? ARROWS[direction] : ''}${direction === null ? '' : change === 0 ? 'igual' : plain(Math.abs(change))}</span><span class="sr-only">${changeText(change, '24 h')}</span>${direction === null ? '' : trendNote(station, now)}</span>
+          ${renderLevel(station)}
+          <span class="station-foot">
+            <span>${levels || 'Sin niveles publicados'}</span>
+            <span>${reading ? `${formatWhen(reading.observedAt, now)}, ${sourceName(station)}${isOldReading(reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}` : 'Sin lectura reciente'}</span>
+          </span>
+          ${station.differs ? sourcesNote(station) : ''}
+        </summary>
+        <div class="station-more">${list.stations.has(id) ? renderMore(station, now) : ''}</div>
+      </details>
     </li>`;
 }
 
-function renderLevels(station) {
-  const alert = station.alertLevel != null ? `Alerta ${formatMetres(station.alertLevel)}` : null;
-  const evacuation =
-    station.evacuationLevel != null ? `Evacuación ${formatMetres(station.evacuationLevel)}` : null;
+// The change is worked out from INA's Readings, often hours older than the height shown, so it
+// says up to when; where there is a tide it is between two 24-hour maxima.
+const trendNote = (station, now) =>
+  station.peak24h ? '<small>máxima de 24 h</small>' : changeUntil(station) ? `<small>${untilIna(station, now)}</small>` : '';
 
-  if (!hasLevels(station)) {
-    const text = ['Sin niveles publicados', alert, evacuation];
-    return `<p class="no-levels">${escapeHtml(text.filter(Boolean).join(' · '))}</p>`;
-  }
+const untilIna = ({ ina }, now) => `hasta ${formatWhen(ina.reading.observedAt, now)}`;
 
-  const water = gauge(station);
-  const ends = water ? `${water.below ? ' runs-below' : ''}${water.above ? ' runs-above' : ''}` : '';
+function renderLevel(station) {
+  const bar = gauge(station);
+  const height = station.reading ? formatMetres(station.reading.height) : '';
+  if (!bar) return `<span class="level level-none">${height || '—'}</span>`;
+  const inside = bar.water > 26;
   return `
-    <div class="gauge${ends}">
-      <div class="scale" aria-hidden="true">
-        ${water ? `<div class="water" style="--at:${water.at.toFixed(2)}%"></div>` : ''}
-      </div>
-      <p class="level-alert">${alert}</p>
-      <p class="level-evacuation">${evacuation}</p>
-    </div>`;
+    <span class="level${bar.above ? ' level-above' : ''}">
+      <span class="level-water" style="width:${bar.water.toFixed(2)}%">${inside ? height : ''}</span>
+      ${inside ? '' : `<span class="level-beside" style="left:${bar.water.toFixed(2)}%">${height}</span>`}
+      ${bar.alert === null ? '' : `<i class="level-alert" style="left:${bar.alert.toFixed(2)}%"></i>`}
+      <i class="level-evacuation" style="left:${EVACUATION_AT}%"></i>
+    </span>`;
+}
+
+function renderMore(station, now) {
+  const { reading, change7d } = station;
+  const river = riverName(station.river);
+  const town = snapshot.focus.find(({ id }) => id === station.id);
+  const facts = [
+    river ? `Río: ${escapeHtml(river)}` : '',
+    distanceToLevel(station) ?? '',
+    Number.isFinite(change7d) ? changeText(change7d, '7 días') + (Number.isFinite(station.change24h) && changeUntil(station) ? `, ${untilIna(station, now)}` : '') : '',
+    reading ? `Medido ${formatDataAge(now - Date.parse(reading.observedAt))}` : '',
+  ].filter(Boolean);
+  return `
+    <h5>${town ? 'Altura medida y modelo de INA' : 'Últimos 7 días'}</h5>
+    <div class="chart-box" data-chart="${station.id}"></div>
+    ${town ? chartKey(town) : ''}
+    <p class="station-facts">${facts.map((fact) => `<span>${fact}</span>`).join('')}</p>
+    ${sensorLine(station)}
+    ${station.differs ? '' : sourcesNote(station)}
+    ${station.position ? `<button type="button" class="btn btn-sm" data-map="${station.id}">Ver en el mapa</button>` : ''}`;
+}
+
+// The Focus has its sensor and INA's model; the others, their Readings up to the one shown.
+function stationChart(station) {
+  const { id, alertLevel, evacuationLevel, reading, otherScale } = station;
+  const town = snapshot.focus.find((focus) => focus.id === id);
+  if (town) return { ...town, alertLevel, evacuationLevel };
+  const history = otherScale ? [] : [...(station.history ?? [])];
+  for (const own of [station.prefectura?.reading, reading]) {
+    const at = own && Date.parse(own.observedAt) / 1000;
+    if (own && !(history.at(-1)?.[0] >= at)) history.push([at, own.height]);
+  }
+  return { history, alertLevel, evacuationLevel, fitted: true };
+}
+
+function drawStation(id, now = Date.now()) {
+  const box = $('groups').querySelector(`[data-chart="${id}"]`);
+  if (!box?.clientWidth) return null;
+  drawInto(box, stationChart(stationById(id)), now);
+  if (!box.hidden) return box;
+  box.hidden = false;
+  box.innerHTML = '<p class="no-chart">Sin lecturas suficientes para el gráfico.</p>';
+  box.onpointermove = box.onpointerdown = box.onpointerleave = null;
+  return null;
 }
 
 const oldBadge = (text) => `<span class="badge badge-warning old">${text}</span>`;
 
 // The gauges fill when a person opens a group, not when the list is drawn again.
 $('groups').addEventListener('click', ({ target }) => {
-  const group = target.closest('summary')?.parentElement;
+  const group = target.closest('.group > summary')?.parentElement;
   if (group && !group.open) requestAnimationFrame(() => fillGauges(group));
 });
 // "toggle" does not bubble, so it is caught on the way down.
 $('groups').addEventListener(
   'toggle',
   ({ target }) => {
+    const row = target.closest('.station');
+    if (row) {
+      toggleStation(row, target.open);
+      return;
+    }
+    // A chart has no width while its group is closed.
+    if (target.open) for (const id of list.stations) drawStation(id);
     if (narrowed()) return;
     if (target.open) list.open.add(target.dataset.key);
     else list.open.delete(target.dataset.key);
   },
   true,
 );
+function toggleStation(row, open) {
+  const id = Number(row.dataset.id);
+  if (list.stations.has(id) === open) return;
+  if (!open) {
+    list.stations.delete(id);
+    return;
+  }
+  list.stations.add(id);
+  row.querySelector('.station-more').innerHTML = renderMore(stationById(id), Date.now());
+  const box = drawStation(id);
+  if (box) drawChart(box);
+}
+
 for (const button of document.querySelectorAll('[data-by]')) {
   button.addEventListener('click', () => {
     list.by = button.dataset.by;
@@ -656,9 +715,11 @@ document.addEventListener('click', ({ target }) => {
     $('search').value = '';
     list.query = '';
     const station = stationById(Number(listId));
+    list.stations.add(station.id);
     showOnly(stationStatus(station) === 'no-data' ? 'all' : stationStatus(station));
     const row = $('groups').querySelector(`[data-id="${listId}"]`);
-    row.closest('details').open = true;
+    row.closest('.group').open = true;
+    drawStation(station.id);
     row.classList.add('found');
     row.scrollIntoView({ block: 'center' });
   }
@@ -695,6 +756,7 @@ addEventListener('resize', () => {
   if (fitted === innerWidth) return;
   fitted = innerWidth;
   fitChart();
+  for (const id of list.stations) drawStation(id);
 });
 
 refresh();
