@@ -29,15 +29,15 @@ One water height observed at a Station at a stated time.
 _Avoid_: Level, measurement, value
 
 **Alert level** (nivel de alerta):
-The height INA publishes for a Station above which the river is considered in alert. It belongs to INA and to rivers only.
+The height above which the river is considered in alert at a Station. Prefectura and INA each publish one; the page uses Prefectura's first (ADR 0011). It belongs to rivers only.
 _Avoid_: Warning, threshold, alarm
 
 **Evacuation level** (nivel de evacuación):
-The height INA publishes for a Station above which evacuation may be needed. Reaching it is not an evacuation order.
+The height above which evacuation may be needed at a Station, published by the same two. Reaching it is not an evacuation order.
 _Avoid_: Evacuation order, red level
 
 **Station status**:
-Where a Station's latest Reading sits against INA's levels: normal, alert, evacuation, or no data.
+Where a Station's latest Reading sits against its levels: normal, alert, evacuation, or no data.
 _Avoid_: Risk, severity, alarm state
 
 **Trend**:
