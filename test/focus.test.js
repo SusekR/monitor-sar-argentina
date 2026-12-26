@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addChanges, buildForecast, changeOver, checkComplete, checkSensor, notAhead, peakOver, readSensor, withSensor } from '../job/ina.js';
+import { addChanges, addHistory, buildForecast, changeOver, checkComplete, checkSensor, notAhead, peakOver, readSensor, withSensor } from '../job/ina.js';
 import { MODELS, buildRain } from '../job/rain.js';
 import { changeText, forecastDays, peakAhead } from '../site/lib/trend.js';
 import { chart, chartHour } from '../site/lib/chart.js';
@@ -32,6 +32,22 @@ test('every Station gets both changes, null when it has no Readings', () => {
   const [zarate, other] = addChanges([{ id: 40 }, { id: 99 }], { series, observaciones });
   assert.deepEqual([zarate.change24h, zarate.change7d], [null, 0.5]);
   assert.deepEqual([other.change24h, other.change7d], [null, null]);
+});
+
+test('the history of a Station has one height an hour, the latest of each, and no old ones', () => {
+  const observaciones = [
+    obs(7, '2026-12-01T03:00:00Z', 9), obs(7, '2026-12-20T03:00:00Z', 1), obs(7, '2026-12-21T03:00:00Z', 1.5), obs(7, '2026-12-21T03:45:00Z', 1.606),
+  ];
+  const [zarate, other] = addHistory([{ id: 40 }, { id: 99 }], { series, observaciones }, now);
+  assert.deepEqual(zarate.history, [[at('2026-12-20T03:00:00Z') / 1000, 1], [at('2026-12-21T03:45:00Z') / 1000, 1.61]]);
+  assert.deepEqual(other.history, []);
+});
+
+test('a Station chart is fitted to its heights and levels, and marks each Reading', () => {
+  const history = ['2026-12-19', '2026-12-20', '2026-12-21'].map((day, i) => [at(day) / 1000, 33 + i / 10]);
+  const svg = chart({ history, alertLevel: 35.8, evacuationLevel: 36.3, fitted: true }, now, 360);
+  assert.ok(!svg.includes('NaN') && !svg.includes('chart-water') && !svg.includes('>0 m<'));
+  assert.equal(svg.match(/chart-point/g).length, 3);
 });
 
 // A tide of 0.5 m around a base, one Reading an hour, ending at `now`.

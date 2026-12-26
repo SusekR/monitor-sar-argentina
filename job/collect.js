@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import {
   addChanges,
+  addHistory,
   addSensors,
   buildForecast,
   buildStations,
@@ -58,7 +59,7 @@ export async function collectIna(now) {
     await fetchJson(inaUrls.observaciones(seriesIds, new Date(now - READINGS_WINDOW_DAYS * DAY), new Date(now + DAY))),
     now,
   );
-  const daily = addChanges(buildStations({ estaciones, series, observaciones }), { series, observaciones });
+  const daily = addHistory(addChanges(buildStations({ estaciones, series, observaciones }), { series, observaciones }), { series, observaciones }, now);
   checkComplete(daily, FOCUS_IDS);
   const stations =
     (await optional('sensores', async () => {
@@ -82,7 +83,8 @@ export async function collectIna(now) {
       stations[i],
       scales?.get(prefecturaId(estaciones.find((e) => e.id === id))),
     );
-    stations[i] = station;
+    // Its chart draws the sensor's `history` below, not the daily scale.
+    stations[i] = { ...station, history: [] };
     focus.push(town);
   }
   return { stations, focus, comparison };

@@ -141,6 +141,21 @@ export function addChanges(stations, { series, observaciones }) {
   return stations.map((station) => ({ ...station, ...movement(byStation.get(station.id)) }));
 }
 
+// Each Station's heights of the last days, for its chart in the list, as [seconds, height]:
+// one an hour at most, since some report every few minutes. The latest is always kept.
+const KEEP = 7.5 * DAY;
+
+export function addHistory(stations, { series, observaciones }, now) {
+  const byStation = observationsByStation(series, observaciones);
+  return stations.map((station) => {
+    const hours = new Map();
+    for (const { at, height } of byStation.get(station.id) ?? []) {
+      if (at >= now - KEEP) hours.set(Math.floor(at / HOUR), [at / 1000, round(height)]);
+    }
+    return { ...station, history: [...hours.values()] };
+  });
+}
+
 // One series' valid observations, oldest first: [{ at, height }].
 export function readSensor(observaciones) {
   return observaciones

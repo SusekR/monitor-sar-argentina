@@ -47,18 +47,20 @@ function onceSeen(name, elements, threshold, act) {
 
 // From left to right, as time goes: the river up to its last height, then the model.
 export function drawWhenSeen(box) {
-  onceSeen('chart', [box], 0.35, () => {
-    const find = (name) => box.querySelector(name);
-    const across = { clipPath: ['inset(-9px 100% -9px -9px)', 'inset(-9px -9px -9px -9px)'] };
-    const ease = [0.45, 0, 0.2, 1];
-    play([
-      { on: find('.chart-line'), to: across, duration: 1.4, ease },
-      { on: find('.chart-water'), to: across, duration: 1.4, ease },
-      { on: find('.chart-dot'), to: { transform: ['scale(0)', 'scale(1.7)', 'scale(1)'] }, duration: 0.6, delay: 1.2 },
-      { on: find('.chart-model'), to: across, duration: 1.3, delay: 0.8, ease },
-      { on: find('.chart-range'), to: across, duration: 0.8, delay: 1.5, ease },
-    ]);
-  });
+  onceSeen('chart', [box], 0.35, () => drawChart(box));
+}
+
+export function drawChart(box) {
+  const find = (name) => box.querySelector(name);
+  const across = { clipPath: ['inset(-9px 100% -9px -9px)', 'inset(-9px -9px -9px -9px)'] };
+  const ease = [0.45, 0, 0.2, 1];
+  play([
+    { on: find('.chart-line'), to: across, duration: 1.4, ease },
+    { on: find('.chart-water'), to: across, duration: 1.4, ease },
+    { on: find('.chart-dot'), to: { transform: ['scale(0)', 'scale(1.7)', 'scale(1)'] }, duration: 0.6, delay: 1.2 },
+    { on: find('.chart-model'), to: across, duration: 1.3, delay: 0.8, ease },
+    { on: find('.chart-range'), to: across, duration: 0.8, delay: 1.5, ease },
+  ]);
 }
 
 // Once, when the river comes into view.
@@ -83,9 +85,9 @@ export function runRiver(river) {
 
 export function fillGauges(group) {
   play(
-    [...group.querySelectorAll('.water')].slice(0, 12).map((water, i) => ({
+    [...group.querySelectorAll('.level-water')].slice(0, 12).map((water, i) => ({
       on: water,
-      to: { clipPath: ['inset(0 100% 0 0)', getComputedStyle(water).clipPath] },
+      to: { clipPath: ['inset(0 100% 0 0)', 'inset(0 0% 0 0)'] },
       duration: 0.5,
       delay: i * 0.03,
     })),
