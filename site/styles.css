@@ -434,6 +434,12 @@ h3 {
   font-size: var(--text-l);
 }
 
+.town-now .measured {
+  margin-bottom: 0.35rem;
+  font-size: var(--text-s);
+  font-weight: 500;
+}
+
 /* From 0 to the Evacuation level. The marks have an edge in the panel's colour, so they are
    seen both on the water and on the empty part. */
 .town-now > .bar {
@@ -522,6 +528,10 @@ h3 {
   .town-now .bar-ends {
     flex-wrap: wrap;
     gap: 0.2rem 0.5rem;
+  }
+
+  .town .facts > div {
+    gap: 0.75rem;
   }
 
   .town-now .badge {
@@ -790,6 +800,19 @@ h3 {
   border-radius: 50%;
   background: #fff;
   color: var(--status-dot);
+}
+
+/* Where Prefectura's levels and INA's give another status. */
+.map-differs {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 15px;
+  height: 15px;
+  fill: var(--color-base-content);
+  stroke: #fff;
+  stroke-width: 1.4;
+  stroke-linecap: round;
 }
 
 /* What needs attention stands out from what does not. */
@@ -1100,6 +1123,13 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
+.facts small {
+  white-space: normal;
+  font-size: var(--text-s);
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
 /* Clipped, or the digits rolling in would show a scroll bar for a moment. */
 .popup .facts {
   margin-top: 0.2rem;
@@ -1128,13 +1158,27 @@ h3 {
 }
 
 .facts dt {
+  flex: 1 1 0;
   color: var(--ink-soft);
 }
 
+/* A figure and its unit, or an hour, never part; only the name beside them wraps. */
 .facts dd {
-  flex: none;
+  flex: 0 1 auto;
+  white-space: nowrap;
   margin: 0;
   text-align: right;
+}
+
+@media (max-width: 22rem) {
+  .town .facts dt {
+    flex: 0 0 5.6rem;
+  }
+
+  .town .facts dd {
+    flex: 1 1 0;
+    white-space: normal;
+  }
 }
 
 /* What can make the Focus rise: two causes in words, then the river itself.

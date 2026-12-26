@@ -114,8 +114,10 @@ export function peakOver(observations) {
   // Counted in hours covered, since some sensors report every few minutes.
   const hours = (list) => new Set(list.map((o) => Math.floor(o.at / HOUR))).size;
   if (hours(today) < HOURS_A_DAY || hours(before) < HOURS_A_DAY) return null;
-  const high = (list) => Math.max(...list.map((o) => o.height));
-  return { height: round(high(today)), change: round(high(today) - high(before)) };
+  const high = (list) => list.reduce((a, b) => (b.height > a.height ? b : a));
+  const [peak, earlier] = [high(today), high(before)];
+  const iso = (o) => new Date(o.at).toISOString();
+  return { height: round(peak.height), at: iso(peak), change: round(peak.height - earlier.height), beforeAt: iso(earlier) };
 }
 
 const round = (metres) => Math.round(metres * 100) / 100;

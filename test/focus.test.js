@@ -43,7 +43,10 @@ const tide = (base) =>
 
 test('the tide alone is not a rise: hourly Readings compare 24-hour peaks', () => {
   assert.ok(Math.abs(peakOver(tide(() => 1)).change) <= 0.02);
-  assert.ok(peakOver(tide((t) => (t > now - DAY ? 1.4 : 1))).change > 0.35);
+  const rise = peakOver(tide((t) => (t > now - DAY ? 1.4 : 1)));
+  assert.ok(rise.change > 0.35);
+  assert.equal(rise.at, new Date(now).toISOString());
+  assert.ok(Date.parse(rise.beforeAt) <= now - DAY);
   assert.equal(peakOver([{ at: now - DAY, height: 1 }, { at: now, height: 2 }]), null);
 });
 

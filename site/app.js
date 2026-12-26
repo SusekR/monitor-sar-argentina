@@ -1,4 +1,4 @@
-import { STATUSES, stationStatus, statusLabel, hasLevels } from './lib/status.js';
+import { STATUSES, stationStatus, levelStatus, statusLabel, hasLevels } from './lib/status.js';
 import { rankStations } from './lib/ranking.js';
 import { formatMetres, formatDataAge, formatArgentineTime, formatDateTime, formatDay, formatWhen } from './lib/format.js';
 import { statusIcon } from './lib/icons.js';
@@ -8,14 +8,14 @@ import { isOldReading } from './lib/age.js';
 import { matchesSearch, matchesOnly, sourcesDiffer } from './lib/filter.js';
 import { groupStations } from './lib/groups.js';
 import { ZARATE, UPSTREAM_IDS, DOWNSTREAM_ID } from './lib/focus.js';
-import { atPrefectura } from './lib/prefectura.js';
+import { joinSources } from './lib/prefectura.js';
 import { changeText, changeDirection, forecastDays, peakAhead } from './lib/trend.js';
 import { chart, chartHour } from './lib/chart.js';
 import { drawWhenSeen, runRiver, fillGauges, regroup, rollHeights, rollWhenSeen } from './motion.js';
 import { createMap } from './map.js';
 import { renderSources } from './sources.js';
 import { LINKS } from './lib/links.js';
-import { evacuationBar, toEvacuation, sinceYesterday } from './lib/evacuation.js';
+import { evacuationBar, toEvacuation, peakChange } from './lib/evacuation.js';
 import { snapshotNotice } from './lib/notice.js';
 import { fetchSnapshot, savedSnapshot, isNewer } from './lib/load.js';
 
@@ -102,7 +102,7 @@ const openStore = async () => {
 function showSnapshot(next) {
   const first = !snapshot;
   snapshot = next;
-  ranked = rankStations(snapshot.stations);
+  ranked = rankStations(snapshot.stations.map((station) => joinSources(station, snapshot.comparison)));
   $('load-error').hidden = true;
   document.querySelector('.overview').hidden = false;
   render();
@@ -150,7 +150,7 @@ function render(now = Date.now()) {
   renderAge(now);
   $('summary').innerHTML = renderSummary(ranked);
   $('counts').innerHTML = renderLegend();
-  $('chips').innerHTML = renderChips(ranked, now);
+  $('chips').innerHTML = renderChips(ranked);
   $('focus').innerHTML = snapshot.focus.map((town) => renderFocus(town, now)).join('');
   $('next').innerHTML = snapshot.focus.map((town) => renderNext(town, now)).join('');
   $('next').hidden = false;
@@ -172,8 +172,8 @@ function renderSummary(stations) {
 const renderLegend = () =>
   STATUSES.map((status) => `<li class="status-${status}">${statusIcon(status)}${status === 'no-data' ? 'Sin datos o sin niveles' : LEGEND[status]}</li>`).join('');
 
-function renderChips(stations, now) {
-  const differ = stations.filter((station) => sourcesDiffer(station, snapshot.comparison, now)).length;
+function renderChips(stations) {
+  const differ = stations.filter(sourcesDiffer).length;
   return [
     ['all', 'Todas', stations.length],
     ...['evacuation', 'alert', 'normal'].map((status) => [status, LEGEND[status], inStatus(stations, status)]),
@@ -183,10 +183,10 @@ function renderChips(stations, now) {
     .join('');
 }
 
-// The status the sensor's height gives with INA's levels, when it is not the Station's own.
+// The status the sensor's height gives with the levels shown, when it is not the Station's own.
 function sensorStatus(station) {
   if (!station.sensor || station.sensor.observedAt <= (station.reading?.observedAt ?? '')) return null;
-  const status = stationStatus({ ...station, reading: station.sensor });
+  const status = levelStatus({ ...station, reading: station.sensor });
   return status === 'no-data' || status === stationStatus(station) ? null : status;
 }
 
@@ -194,7 +194,7 @@ function sensorLine(station) {
   const { sensor } = station;
   if (!sensor) return '';
   const status = sensorStatus(station);
-  return `<p class="other-levels">Sensor: ${formatMetres(sensor.height)} el ${formatArgentineTime(sensor.observedAt)}.${status ? ` Estado con esa altura: <b>${LEGEND[status]}</b>.` : ''}</p>`;
+  return `<p class="other-levels">Sensor publicado por INA: ${formatMetres(sensor.height)}, el ${formatArgentineTime(sensor.observedAt)}.${status ? ` Estado con esa altura: <b>${LEGEND[status]}</b>.` : ''}</p>`;
 }
 
 const narrowed = () => list.query.trim() !== '' || list.only !== 'all';
@@ -202,7 +202,7 @@ const narrowed = () => list.query.trim() !== '' || list.only !== 'all';
 // One closed group per status, river or province. A search or a filter opens the groups it
 // finds something in; clearing it brings back the ones the person had open.
 function renderGroups(now = Date.now()) {
-  const found = ranked.filter((station) => matchesSearch(station, list.query) && matchesOnly(station, list.only, snapshot.comparison, now));
+  const found = ranked.filter((station) => matchesSearch(station, list.query) && matchesOnly(station, list.only));
   const searching = narrowed();
   const focused = document.activeElement?.closest?.('.group')?.dataset.key;
 
@@ -265,15 +265,16 @@ function renderFocus(town, now) {
           <span class="badge">${old ? 'Dato viejo' : statusIcon(stationStatus(station)) + (stationStatus(station) === 'evacuation' ? 'Nivel de evacuación' : escapeHtml(statusLabel(station)))}</span>
         </div>
         <strong>${reading ? formatMetres(reading.height) : '—'}</strong>
+        ${reading ? `<p class="measured">Medido ${formatWhen(reading.observedAt, now)}, ${sourceName(station)}</p>` : ''}
         <p>${toEvacuation(station, now) ?? ''}</p>
         ${renderBar(station, now)}
       </header>
       <div class="card-body">
         ${factList([
           ...stationFacts(station, now),
-          ...(next ? [['Máxima prevista en 24 h (INA)', `<b>${formatMetres(next.middle)}</b><br>${formatWhen(next.at, now)}`]] : []),
+          ...(next ? [['Máxima en 24 h, modelo de INA', `<b>${formatMetres(next.middle)}</b><br>${next.low === null || next.high === null ? 'Rango: sin dato' : `Rango: ${plain(next.low)} a ${formatMetres(next.high)}`}<br>${formatWhen(next.at, now)}`]] : []),
         ])}
-        ${prefecturaNote(station, now)}
+        ${sourcesNote(station)}
         <h3 id="chart-title">Altura medida y modelo de INA</h3>
         <div class="chart-box" id="chart-box"></div>
         ${chartKey(town)}
@@ -309,10 +310,12 @@ function renderBar(station, now) {
            <p class="bar-note">No muestra la situación actual</p>`
         : bar.today === null
           ? ''
-          : `<p>${sinceYesterday(peak24h)}</p>
-             <p class="bar-note"><span><i class="bar-mark"></i>Máxima de 24 h: ${formatMetres(peak24h.height)}</span> <span><i class="bar-mark before"></i>Ayer: ${formatMetres(peak24h.height - peak24h.change)}</span></p>`
+          : `<p>${peakChange(peak24h)}</p>
+             <p class="bar-note"><span><i class="bar-mark"></i>Máxima de 24 h: ${formatMetres(peak24h.height)}${atHour(peak24h.at, now)}</span> <span><i class="bar-mark before"></i>24 h anteriores: ${formatMetres(peak24h.height - peak24h.change).replace(' ', '&nbsp;')}${atHour(peak24h.beforeAt, now)}</span></p>`
     }`;
 }
+
+const atHour = (at, now) => (at ? `, ${formatWhen(at, now)}` : '');
 
 const swatch = (name) => `<svg viewBox="0 0 26 12" width="26" height="12" aria-hidden="true">${name === 'range' ? '<rect class="chart-range" width="26" height="12"/>' : `<path class="chart-${name}" d="M2 6H24"/>`}</svg>`;
 
@@ -391,7 +394,7 @@ function forecastTable({ forecast }, now) {
   ]);
   return panel(
     'Pronóstico de altura',
-    forecast ? `INA, emitido el ${formatArgentineTime(forecast.madeAt)}` : 'INA',
+    `Resultado de un modelo de INA, no una medición${forecast ? `. Emitido el ${formatArgentineTime(forecast.madeAt)}` : ''}`,
     ['Día', 'Máxima', 'Hora', 'Rango posible'],
     rows,
   );
@@ -432,7 +435,7 @@ function renderComing() {
     </div>
     <div>
       <h3>San Fernando, cerca del Río de la Plata</h3>
-      <p>${peak ? `Máxima de 24 h: ${formatMetres(peak.height)}, <b>${signed(peak.change)}</b> respecto del día anterior.` : 'Sin datos.'}</p>
+      <p>${peak ? `Máxima de 24 h: ${formatMetres(peak.height)}${atHour(peak.at, Date.now())} (INA). <b>${signed(peak.change)}</b> respecto de las 24 h anteriores.` : 'Sin datos.'}</p>
     </div>`;
 
   $('river').innerHTML = [
@@ -462,18 +465,21 @@ function renderStop(station, side, change, period) {
     </li>`;
 }
 
-// Under the chart: whose levels the lines are.
-// Prefectura's own figures, where its levels or the status they give are not INA's.
-function prefecturaNote(station, now) {
-  const prefectura = atPrefectura(station, snapshot.comparison, now);
-  if (!prefectura || (prefectura.sameLevels && !prefectura.differs)) return '';
-  const { alertLevel, evacuationLevel, reading, status, differs } = prefectura;
-  const said = [
-    reading ? `${formatMetres(reading.height)} el ${formatArgentineTime(reading.observedAt)}` : '',
-    alertLevel === null && evacuationLevel === null ? 'no publica niveles' : `alerta ${formatMetres(alertLevel)}, evacuación ${formatMetres(evacuationLevel)}`,
-  ];
-  return `<p class="other-levels">Prefectura: ${said.filter(Boolean).join('; ')}.${differs ? ` Estado con esos datos: <b>${LEGEND[status]}</b>.` : ''}</p>`;
+// The levels INA publishes, where they are not Prefectura's, and the status they give. The
+// map marks the Stations where that status is another one.
+function sourcesNote({ id, ina, prefectura, sameLevels, differs, levelsFrom }) {
+  if (!prefectura || sameLevels) return '';
+  const pair = ({ alertLevel, evacuationLevel }) => `alerta ${formatMetres(alertLevel)}, evacuación ${formatMetres(evacuationLevel)}`;
+  const none = ({ alertLevel, evacuationLevel }) => alertLevel === null && evacuationLevel === null;
+  const [name, other] = levelsFrom === 'INA' ? ['Prefectura', prefectura] : ['INA', ina];
+  if (none(other)) return '';
+  const status = differs ? ` Estado con esos niveles: <b>${LEGEND[other.status]}</b>.${id === ZARATE ? '' : ' Se muestra el más grave.'}` : '';
+  return `<p class="other-levels">Niveles de ${name}: ${pair(other)}.${status}</p>`;
 }
+
+// Who publishes the height shown.
+const sourceName = ({ reading, fromSensor }) =>
+  reading.source === 'Prefectura' ? 'Prefectura' : fromSensor ? 'sensor publicado por INA' : 'INA';
 
 // Between two daily Readings on these rivers the tide moves as much as a flood.
 const TIDAL = ['RIODELAPLATA', 'LUJAN', 'PARANADELASPALMAS', 'PARANAGUAZU', 'CHANA', 'LATINTA'];
@@ -481,11 +487,27 @@ const TIDAL = ['RIODELAPLATA', 'LUJAN', 'PARANADELASPALMAS', 'PARANAGUAZU', 'CHA
 // The same rows in the same order for every Station, on the map and on the Focus card, so
 // they can be compared.
 const stationFacts = (station, now) => [
-  ['Nivel de alerta', station.alertLevel == null ? 'No publica' : formatMetres(station.alertLevel)],
-  ['Nivel de evacuación', station.evacuationLevel == null ? 'No publica' : formatMetres(station.evacuationLevel)],
-  ['Variación en 24 h', signed(station.peak24h ? station.peak24h.change : station.change24h)],
-  ['Medido', station.reading ? `${formatDataAge(now - Date.parse(station.reading.observedAt))}${isOldReading(station.reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}` : '—'],
+  ['Nivel de alerta', levelFact(station.alertLevel, station)],
+  ['Nivel de evacuación', levelFact(station.evacuationLevel, station)],
+  station.peak24h
+    ? ['Variación de la máxima de 24 h', signed(station.peak24h.change)]
+    : ['Variación en 24 h', `${signed(station.change24h)}${changeUntil(station)}`],
+  ['Medido', station.reading ? `${measured(station.reading, now)}<br><small>${sourceName(station)}</small>` : '—'],
+  ...(station.prefectura?.reading && station.reading.source !== 'Prefectura'
+    ? [['Última altura de Prefectura', `${formatMetres(station.prefectura.reading.height)}<br>${measured(station.prefectura.reading, now)}`]]
+    : []),
 ];
+
+const measured = (reading, now) =>
+  `${formatWhen(reading.observedAt, now)}<br>${formatDataAge(now - Date.parse(reading.observedAt))}${isOldReading(reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}`;
+
+const levelFact = (level, { levelsFrom }) => (level == null ? 'No publica' : `${formatMetres(level)} <small>${levelsFrom}</small>`);
+
+// INA's change ends at INA's own Reading, often hours before the height shown.
+const changeUntil = ({ reading, ina, change24h }) =>
+  Number.isFinite(change24h) && reading?.source === 'Prefectura' && ina.reading?.observedAt !== reading.observedAt
+    ? `<br><small>hasta el ${formatArgentineTime(ina.reading.observedAt)}, INA</small>`
+    : '';
 
 const factList = (rows) => `<dl class="facts">${rows.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
 
@@ -503,7 +525,7 @@ function renderPopup(station) {
       ${factList([height, ...stationFacts(station, now)])}
       ${tidal ? '<p class="other-levels">Variación entre dos lecturas sueltas: incluye la marea.</p>' : ''}
       ${sensorLine(station)}
-      ${prefecturaNote(station, now)}
+      ${sourcesNote(station)}
       <button type="button" class="btn btn-sm" data-list="${station.id}">Ver en la lista</button>
     </div>`;
 }
@@ -524,7 +546,7 @@ function renderStation(station, now) {
   const place = [riverName(station.river), provinceName(station.province)].filter(Boolean).join(' · ');
   const reading = station.reading;
   const distance = distanceToLevel(station);
-  const notes = sensorLine(station) + prefecturaNote(station, now);
+  const notes = sensorLine(station) + sourcesNote(station);
 
   return `
     <li class="list-row station status-${status}" data-id="${station.id}">
@@ -542,7 +564,8 @@ function renderStation(station, now) {
         <strong>${reading ? formatMetres(reading.height) : '—'}</strong>
         ${
           reading
-            ? `<span title="Observado el ${formatArgentineTime(reading.observedAt)}">${formatDataAge(now - Date.parse(reading.observedAt))}</span>
+            ? `<span>${formatWhen(reading.observedAt, now)}</span>
+               <span>${sourceName(station)}, ${formatDataAge(now - Date.parse(reading.observedAt))}</span>
                ${isOldReading(reading, now) ? oldBadge('Dato viejo') : ''}`
             : '<span>sin lectura reciente</span>'
         }
@@ -556,7 +579,7 @@ function renderLevels(station) {
     station.evacuationLevel != null ? `Evacuación ${formatMetres(station.evacuationLevel)}` : null;
 
   if (!hasLevels(station)) {
-    const text = ['INA no publica niveles', alert, evacuation];
+    const text = ['Sin niveles publicados', alert, evacuation];
     return `<p class="no-levels">${escapeHtml(text.filter(Boolean).join(' · '))}</p>`;
   }
 
@@ -612,7 +635,7 @@ $('clear').addEventListener('click', () => {
 
 function showOnly(only) {
   list.only = only;
-  $('chips').innerHTML = renderChips(ranked, Date.now());
+  $('chips').innerHTML = renderChips(ranked);
   renderGroups();
 }
 

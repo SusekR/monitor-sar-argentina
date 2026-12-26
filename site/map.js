@@ -253,14 +253,15 @@ function addStation(layer, station, card) {
   // Wider than the circle it shows, so a finger can hit it.
   const size = 26;
   const restingZ = focus ? 9000 : (STATUSES.length - STATUSES.indexOf(status)) * 1000;
+  const name = `${station.name}: ${statusLabel(station)}${station.differs ? '. Prefectura e INA dan estados distintos' : ''}`;
   const marker = L.marker([station.position.lat, station.position.lon], {
     icon: L.divIcon({
       className: `map-station status-${status}${focus ? ' map-focus' : ''}`,
-      html: statusIcon(status),
+      html: `${statusIcon(status)}${station.differs ? '<svg class="map-differs" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.25"/><path d="M4 5.4h6M4 8.6h6M8.6 3.4 5.4 10.6"/></svg>' : ''}`,
       iconSize: [size, size],
     }),
-    title: `${station.name}: ${statusLabel(station)}`,
-    alt: `${station.name}: ${statusLabel(station)}`,
+    title: name,
+    alt: name,
     zIndexOffset: restingZ,
     restingZ,
   }).addTo(layer);
