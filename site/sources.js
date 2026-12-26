@@ -2,11 +2,11 @@
 // was checked and where to see it at the source. Figures come from the Snapshot,
 // so the comparison is redone every hour.
 
-import { stationStatus, statusLabel } from './lib/status.js';
+import { statusLabel } from './lib/status.js';
 import { statusIcon } from './lib/icons.js';
 import { formatMetres, formatArgentineTime } from './lib/format.js';
 import { ZARATE, INA_SOURCES, SENSORS } from './lib/focus.js';
-import { atPrefectura } from './lib/prefectura.js';
+import { joinSources } from './lib/prefectura.js';
 import { LINKS } from './lib/links.js';
 
 const MODEL_NAMES = {
@@ -21,22 +21,17 @@ const levels = ({ alertLevel, evacuationLevel }) =>
     ? 'No publica'
     : `${formatMetres(alertLevel)} / ${formatMetres(evacuationLevel)}`;
 const heightCell = (reading) =>
-  reading?.observedAt ? `${formatMetres(reading.height)}, ${formatArgentineTime(reading.observedAt)}` : 'Sin lectura';
-const statusCell = (station) =>
-  `<span class="status-${stationStatus(station)}">${statusIcon(stationStatus(station))}${statusLabel(station)}</span>`;
+  reading?.observedAt ? `${formatMetres(reading.height)}, ${formatArgentineTime(reading.observedAt)}${reading.source ? `, ${reading.source}` : ''}` : 'Sin lectura';
+const statusCell = (status) =>
+  `<span class="status-${status}">${statusIcon(status)}${statusLabel({ status, reading: true })}</span>`;
 
-// Stations where Prefectura publishes other levels than INA, or its own figures give
-// another status: Zárate first and then those whose status changes.
-export function differences({ stations, comparison, collectedAt }) {
-  const now = Date.parse(collectedAt);
+// Stations where Prefectura publishes other levels than INA: Zárate first and then those
+// where the two give another status.
+export function differences({ stations, comparison }) {
   return stations
-    .map((station) => ({ station, prefectura: atPrefectura(station, comparison, now) }))
-    .filter(({ prefectura }) => prefectura && (!prefectura.sameLevels || prefectura.differs))
-    .map(({ station, prefectura }) => {
-      const withPrefectura = { ...station, alertLevel: prefectura.alertLevel, evacuationLevel: prefectura.evacuationLevel, reading: prefectura.reading ?? station.reading };
-      return { station, prefectura, withPrefectura, changes: prefectura.differs };
-    })
-    .sort((a, b) => (b.station.id === ZARATE) - (a.station.id === ZARATE) || b.changes - a.changes);
+    .map((station) => joinSources(station, comparison))
+    .filter((station) => !station.sameLevels || station.differs)
+    .sort((a, b) => (b.id === ZARATE) - (a.id === ZARATE) || b.differs - a.differs);
 }
 
 const item = (title, says, body) => `
@@ -64,24 +59,25 @@ export function renderSources(snapshot) {
 function levelsItem(snapshot) {
   const { comparison } = snapshot;
   const list = differences(snapshot);
-  const zarate = list.find(({ station }) => station.id === ZARATE);
+  const otherScale = snapshot.stations.map((station) => joinSources(station, comparison)).filter((station) => station.otherScale);
   return item(
     'Niveles de alerta y evacuación',
-    list.length ? `INA y Prefectura difieren en ${list.length} de ${comparison.compared} estaciones, en niveles o en estado` : 'INA y Prefectura coinciden',
+    list.length ? `De Prefectura; los de INA son otros en ${list.length} de ${comparison.compared} estaciones` : 'De Prefectura; los de INA coinciden',
     `
-    <p><b>Esta página usa los niveles de INA</b> en todas las estaciones. ${zarate ? `En Zárate, el nivel de alerta de INA es más ${zarate.station.alertLevel < zarate.prefectura.alertLevel ? 'bajo' : 'alto'} que el de Prefectura.` : ''}</p>
-    <p>Donde los datos de Prefectura son otros, se muestran los dos.</p>
+    <p><b>Esta página usa los niveles de Prefectura</b>, y los de INA donde Prefectura no publica. Si con los de INA el estado es más grave, se muestra ese y se marca en el mapa con ≠. En Zárate el estado sale siempre de los niveles de Prefectura.</p>
+    <p>La altura es la más nueva de las dos fuentes.</p>
     ${
       list.length
         ? table(
-            ['Estación', 'INA<br>alerta / evacuación', 'Prefectura<br>alerta / evacuación', 'Altura INA', 'Altura Prefectura', 'Estado con INA', 'Estado con Prefectura'],
-            list.map(({ station, prefectura, withPrefectura }) => [
-              station.name, levels(station), levels(prefectura), heightCell(station.reading), heightCell(prefectura.reading), statusCell(station), statusCell(withPrefectura),
+            ['Estación', 'Prefectura<br>alerta / evacuación', 'INA<br>alerta / evacuación', 'Última altura', 'Estado con Prefectura', 'Estado con INA'],
+            list.map(({ name, prefectura, ina, reading }) => [
+              name, levels(prefectura), levels(ina), heightCell(reading), statusCell(prefectura.status), statusCell(ina.status),
             ]),
           )
         : ''
     }
-    <p>Cada estado usa la altura y los niveles de su fuente; si Prefectura no tiene altura, se usa la de INA. Datos de Prefectura leídos el ${formatArgentineTime(comparison.readAt)}.${comparison.kept ? ' En esta actualización su sitio no respondió: son los últimos que pudimos leer.' : ''}
+    ${otherScale.map(({ name, ina, prefectura }) => `<p>En ${name} no se usa la altura de INA (${formatMetres(ina.reading.height)}, ${formatArgentineTime(ina.reading.observedAt)}): no corresponde a la escala de Prefectura, que da ${formatMetres(prefectura.reading.height)}.</p>`).join('')}
+    <p>Datos de Prefectura leídos el ${formatArgentineTime(comparison.readAt)}.${comparison.kept ? ' En esta actualización su sitio no respondió: son los últimos que pudimos leer.' : ''}
     Las otras ${snapshot.stations.length - comparison.compared} estaciones no se encontraron en la tabla de Prefectura.</p>
     <p>Verificar: ${link(LINKS.prefectura, 'tabla de Prefectura')} · ${link(LINKS.inaMap, 'mapa de INA')}</p>`,
   );
@@ -115,6 +111,7 @@ function forecastItem({ forecast, fit }, zarate) {
     'Pronóstico del río en Zárate',
     'Modelo del Delta de INA, a 4 días',
     `
+    <p><b>Es el resultado de un modelo, no una medición.</b> Lo medido puede ser más alto o más bajo.</p>
     <p>La proyección es de INA; esta página la copia sin modificarla. INA la elabora con datos del
     Servicio Meteorológico Nacional y del Servicio de Hidrografía Naval.</p>
     ${forecast ? `<p>Pronóstico emitido el ${formatArgentineTime(forecast.madeAt)}.</p>` : '<p>No se pudo leer en esta actualización, por eso no se muestra.</p>'}
@@ -158,7 +155,7 @@ const causesItem = () =>
     <p>Verificar: ${link(LINKS.study2017, 'estudio de 2017')} · ${link(LINKS.study2015, 'estudio de 2015')}</p>`,
   );
 
-function othersItem({ stations, collectedAt }) {
+function othersItem({ stations, comparison, collectedAt }) {
   const read = stations.filter((station) => station.reading).length;
   const sensors = stations.filter((station) => station.sensor);
   return item(
@@ -166,17 +163,17 @@ function othersItem({ stations, collectedAt }) {
     'En su mayoría, escalas de Prefectura publicadas por INA',
     `
     <p>En esta actualización, ${read} de ${stations.length} estaciones tienen una lectura de los últimos 9 días. La mayoría informa a INA una vez por día,
-    a las 00 h; Prefectura suele tener una lectura más nueva. Cada estación muestra hace cuánto se midió.</p>
+    a las 00 h; Prefectura suele tener una lectura más nueva, y entonces se muestra esa. Cada estación dice cuándo se midió y quién lo publica.</p>
     ${
       sensors.length
         ? `<p><b>Sensores automáticos:</b> en ${sensors.length} estaciones mostramos además un sensor de la Red Hidrológica Nacional, publicado por INA.
-           Tiene horas más nuevas. El color de la estación sigue saliendo de la escala. Un sensor se muestra solo si, en los últimos días y a la misma hora,
+           Tiene horas más nuevas. No cambia el color de la estación. Un sensor se muestra solo si, en los últimos días y a la misma hora,
            no se apartó más de 0,15 m de la escala; ese límite lo eligió esta página.</p>
            ${table(
              ['Estación', 'Escala', 'Sensor', 'Mayor diferencia'],
              sensors.map((station) => [
                station.name,
-               heightCell(station.reading),
+               heightCell(joinSources(station, comparison).reading),
                link(LINKS.sensor(SENSORS[station.id]), heightCell(station.sensor)),
                formatMetres(station.sensor.gap),
              ]),
@@ -199,6 +196,6 @@ const oursItem = () =>
       <li>El cambio en 7 días de las ciudades entre Corrientes y San Pedro.</li>
       <li>El total de lluvia de cada modelo en 24, 48 y 72 horas.</li>
     </ul>
-    <p>El estado (normal, alerta o evacuación) sale de comparar la altura con los niveles de INA. Donde los datos de Prefectura dan otro estado, se dice al lado.</p>
+    <p>El estado (normal, alerta o evacuación) sale de comparar la última altura con los niveles de Prefectura o de INA, como se explica arriba. Donde dan otro estado, se dice al lado.</p>
     <p>Verificar: ${link(LINKS.code, 'código de la página')}</p>`,
   );
