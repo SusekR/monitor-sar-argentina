@@ -1,7 +1,6 @@
 // How far Zárate is from its Evacuation level: a bar from 0 to that level, filled up to the
-// latest Reading, with a tick at the Alert level. Two marks tell whether the water gained or
-// lost ground: the highest height of the last 24 hours and that of the 24 before. Never two
-// loose Readings, since the tide moves them (ADR 0009).
+// latest Reading, with the stretch from the Alert level on in another colour. How the 24-hour
+// peak moved is told under it in words: drawn on the bar it was not understood.
 
 import { formatMetres } from './format.js';
 import { isOldReading } from './age.js';
@@ -9,18 +8,14 @@ import { isOldReading } from './age.js';
 const isNumber = Number.isFinite;
 
 // Places along the bar, 0 to 100, or null without a Reading or an Evacuation level to
-// measure against. An old Reading has no marks: its "yesterday" is not yesterday.
-export function evacuationBar({ reading, alertLevel, evacuationLevel, peak24h }, now) {
+// measure against.
+export function evacuationBar({ reading, alertLevel, evacuationLevel }, now) {
   if (!isNumber(reading?.height) || !(evacuationLevel > 0)) return null;
   const at = (height) => Math.min(100, Math.max(0, (100 * height) / evacuationLevel));
-  const old = isOldReading(reading, now);
-  const marks = !old && isNumber(peak24h?.height) && isNumber(peak24h.change);
   return {
-    old,
+    old: isOldReading(reading, now),
     water: at(reading.height),
     alert: isNumber(alertLevel) ? at(alertLevel) : null,
-    today: marks ? at(peak24h.height) : null,
-    before: marks ? at(peak24h.height - peak24h.change) : null,
   };
 }
 

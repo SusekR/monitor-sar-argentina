@@ -15,7 +15,9 @@ const midnightBefore = (at) => Math.floor((at - 3 * HOUR) / DAY) * DAY + 3 * HOU
 
 const metre = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 
-function layout({ history, forecast, alertLevel, evacuationLevel }, now, width) {
+// `fitted`: for a Station of the list, whose zero may be far below; the scale then runs around
+// its heights and levels, nothing is filled under the line, and each Reading has its dot.
+function layout({ history, forecast, alertLevel, evacuationLevel, fitted }, now, width) {
   const from = now - DAYS_BACK * DAY;
   const seen = history.map(([seconds, height]) => ({ at: seconds * 1000, height })).filter(({ at }) => at >= from && at <= now);
   if (seen.length < 2) return null;
@@ -26,8 +28,10 @@ function layout({ history, forecast, alertLevel, evacuationLevel }, now, width) 
   ];
   const until = Math.max(now, ahead.at(-1)?.at ?? now);
   const heights = [...seen, ...model].flatMap((p) => [p.height, p.low, p.high]).filter(Number.isFinite);
-  const top = Math.max(evacuationLevel ?? 0, alertLevel ?? 0, ...heights) * 1.04;
-  const bottom = Math.min(0, ...heights);
+  const marks = [...heights, alertLevel, evacuationLevel].filter(Number.isFinite);
+  const room = Math.max(0.2, (Math.max(...marks) - Math.min(...marks)) * 0.15);
+  const top = fitted ? Math.max(...marks) + room : Math.max(evacuationLevel ?? 0, alertLevel ?? 0, ...heights) * 1.04;
+  const bottom = fitted ? Math.min(...marks) - room : Math.min(0, ...heights);
   const height = width < 420 ? 250 : 290;
   const floor = height - FOOT;
   // Room at the right for the last dot.
@@ -68,7 +72,7 @@ export function chart(town, now, width = 440) {
   const metres = [];
   const names = [];
   const span = l.top - l.bottom;
-  const step = span <= 3 ? 0.5 : Math.ceil(span / 5);
+  const step = span <= 1 ? 0.2 : span <= 3 ? 0.5 : Math.ceil(span / 5);
   for (let m = Math.ceil(l.bottom / step) * step; m < l.top; m += step) {
     const near = [alertLevel, evacuationLevel].some((level) => level != null && Math.abs(y(level) - y(m)) < 24);
     if (near) continue;
@@ -90,11 +94,12 @@ export function chart(town, now, width = 440) {
     <svg class="chart" viewBox="0 0 ${width} ${l.height}" width="${width}" height="${l.height}" aria-hidden="true" focusable="false">
       <defs><linearGradient id="water-depth" x2="0" y2="1"><stop class="water-top"/><stop class="water-foot" offset="1"/></linearGradient></defs>
       ${days.join('')}${metres.join('')}${range}
-      <path class="chart-water" d="${path(seen)}L${x(last.at)} ${floor}L${x(seen[0].at)} ${floor}Z"/>
+      ${town.fitted ? '' : `<path class="chart-water" d="${path(seen)}L${x(last.at)} ${floor}L${x(seen[0].at)} ${floor}Z"/>`}
       ${present}
       ${level(evacuationLevel, 'evacuation', 'Evacuación', -6)}
       ${model.length > 1 ? `<path class="chart-model" d="${path(model)}"/>` : ''}
       <path class="chart-line" pathLength="1" d="${path(seen)}"/>
+      ${town.fitted && seen.length < 40 ? seen.map((p) => `<circle class="chart-point" cx="${x(p.at)}" cy="${y(p.height)}" r="3"/>`).join('') : ''}
       ${level(alertLevel, 'alert', 'Alerta', 17)}
       ${names.join('')}
       <circle class="chart-dot" cx="${x(last.at)}" cy="${y(last.height)}" r="5"/>

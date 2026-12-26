@@ -1,38 +1,42 @@
-// The gauge drawn on each Station: a straight scale in metres on which the
-// Alert level and Evacuation level always fall in the same two places, so the
-// two lines run unbroken down the list. Its unit is the distance between the
-// Station's own two levels, so only the side of a line the water is on can be
-// read across Stations, never a height (see GLOSSARY.md, Station).
+// The bar drawn for each Station in the list: from 0 on the Station's own scale up to its
+// latest height. Every bar is drawn so that the Evacuation level falls in the same place, and
+// that one line runs down the whole list: a bar that crosses it has reached it. Lengths tell
+// how near each Station is to its own level, never which river is higher (GLOSSARY.md, Station).
 
 import { hasLevels } from './status.js';
 import { formatMetres } from './format.js';
 
-const UNITS_BELOW_ALERT = 3;
-const UNITS_ABOVE_ALERT = 4.5;
-const SPAN = UNITS_BELOW_ALERT + UNITS_ABOVE_ALERT;
+export const EVACUATION_AT = 64;
 
-export const ALERT_AT = (100 * UNITS_BELOW_ALERT) / SPAN;
-export const EVACUATION_AT = (100 * (UNITS_BELOW_ALERT + 1)) / SPAN;
+const isNumber = Number.isFinite;
 
-// Where the water reaches, 0 to 100, and whether it runs off either end.
-// Null when the Station lacks a level or a Reading, or the levels are not in order.
-export function gauge(station) {
-  if (!hasLevels(station) || !Number.isFinite(station.reading?.height)) return null;
-  const unit = station.evacuationLevel - station.alertLevel;
-  if (unit <= 0) return null;
-  const units = (station.reading.height - station.alertLevel) / unit;
-  const at = (100 * (units + UNITS_BELOW_ALERT)) / SPAN;
-  return { at: Math.min(100, Math.max(0, at)), below: at < 0, above: at > 100 };
+// Places along the bar, 0 to 100: { water, alert, above }; `above` when the water runs off the
+// end. Null without a Reading or an Evacuation level to measure against.
+export function gauge({ reading, alertLevel, evacuationLevel }) {
+  if (!isNumber(reading?.height) || !(evacuationLevel > 0)) return null;
+  const at = (height) => (EVACUATION_AT * height) / evacuationLevel;
+  const water = at(reading.height);
+  return {
+    water: Math.min(100, Math.max(0, water)),
+    alert: isNumber(alertLevel) && alertLevel < evacuationLevel ? Math.max(0, at(alertLevel)) : null,
+    above: water > 100,
+  };
+}
+
+// Longest bar first; Stations without one go last, in the order they came.
+export function byNearness(stations) {
+  const near = ({ reading, evacuationLevel }) => (isNumber(reading?.height) && evacuationLevel > 0 ? reading.height / evacuationLevel : -Infinity);
+  return [...stations].sort((a, b) => (near(a) === near(b) ? 0 : near(b) - near(a)));
 }
 
 // The Reading's distance to the level that matters next, in words.
 export function distanceToLevel(station) {
-  if (!hasLevels(station) || !Number.isFinite(station.reading?.height)) return null;
+  if (!hasLevels(station) || !isNumber(station.reading?.height)) return null;
   const { alertLevel, evacuationLevel, reading } = station;
   const over = reading.height - evacuationLevel;
-  if (over >= 0) return isZero(over) ? 'En el nivel de evacuación' : `${formatMetres(over)} sobre evacuación`;
-  if (reading.height >= alertLevel) return `A ${formatMetres(-over)} de evacuación`;
-  return `A ${formatMetres(alertLevel - reading.height)} de alerta`;
+  if (over >= 0) return isZero(over) ? 'En el nivel de evacuación' : `${formatMetres(over)} sobre el nivel de evacuación`;
+  if (reading.height >= alertLevel) return `A ${formatMetres(-over)} del nivel de evacuación`;
+  return `A ${formatMetres(alertLevel - reading.height)} del nivel de alerta`;
 }
 
 const isZero = (metres) => Math.abs(metres) < 0.005;
