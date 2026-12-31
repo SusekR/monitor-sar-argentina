@@ -1798,12 +1798,36 @@ h3 {
   transform: rotate(45deg);
 }
 
+/* "Ver más" always ends the row, so that it is found in the same place in all of them. */
 .station-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
   font-variant-numeric: tabular-nums;
+}
+
+.station-foot > :first-child {
+  grid-column: 1 / -1;
+}
+
+/* Navy, as all that can be pressed. The whole row is what opens. */
+.see-more {
+  display: inline-flex;
+  align-items: center;
+  align-self: end;
+  gap: 0.3rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.station details[open] .when-closed,
+.station details:not([open]) .when-open {
+  display: none;
+}
+
+.station details[open] .see-more svg {
+  transform: rotate(180deg);
 }
 
 .station-more {
@@ -1928,12 +1952,20 @@ h3 {
   .search {
     width: 20rem;
   }
+
+  .station-foot {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .station-foot > :first-child {
+    grid-column: auto;
+  }
 }
 
 /* One line per Station, with the line of the Evacuation level running down the list. */
-@media (min-width: 64rem) {
+@media (min-width: 72rem) {
   .station summary {
-    grid-template-columns: 15rem minmax(0, 1fr) 7rem 14rem;
+    grid-template-columns: 15rem minmax(0, 1fr) 7rem 20.5rem;
     column-gap: 1.25rem;
     padding-block: 0.45rem;
   }
@@ -1949,7 +1981,16 @@ h3 {
 
   .station-foot {
     grid-area: 1 / 4;
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .station-foot > :first-child {
+    grid-column: 1;
+  }
+
+  .see-more {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
   }
 }
 
