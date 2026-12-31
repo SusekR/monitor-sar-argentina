@@ -1963,7 +1963,7 @@ h3 {
 }
 
 /* One line per Station, with the line of the Evacuation level running down the list. */
-@media (min-width: 64rem) {
+@media (min-width: 72rem) {
   .station summary {
     grid-template-columns: 15rem minmax(0, 1fr) 7rem 20.5rem;
     column-gap: 1.25rem;
