@@ -554,6 +554,9 @@ async function showMap() {
   }
 }
 
+// Says that a row opens, and once open that it closes; styles.css shows one of the two.
+const SEE_MORE = '<span class="see-more"><span class="when-closed">Ver más</span><span class="when-open">Ver menos</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 5-5"/></svg></span>';
+
 // One Station: its bar, and once pressed its last seven days and the rest of what is known.
 function renderStation(station, now) {
   const { id, reading } = station;
@@ -575,6 +578,7 @@ function renderStation(station, now) {
           <span class="station-foot">
             <span>${levels || 'Sin niveles publicados'}</span>
             <span>${reading ? `${formatWhen(reading.observedAt, now)}, ${sourceName(station)}${isOldReading(reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}` : 'Sin lectura reciente'}</span>
+            ${SEE_MORE}
           </span>
           ${station.differs ? sourcesNote(station) : ''}
         </summary>
