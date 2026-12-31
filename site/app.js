@@ -578,8 +578,8 @@ function renderStation(station, now) {
           <span class="station-foot">
             <span>${levels || 'Sin niveles publicados'}</span>
             <span>${reading ? `${formatWhen(reading.observedAt, now)}, ${sourceName(station)}${isOldReading(reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}` : 'Sin lectura reciente'}</span>
+            ${SEE_MORE}
           </span>
-          ${SEE_MORE}
           ${station.differs ? sourcesNote(station) : ''}
         </summary>
         <div class="station-more">${list.stations.has(id) ? renderMore(station, now) : ''}</div>
