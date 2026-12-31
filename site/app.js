@@ -7,14 +7,14 @@ import { EVACUATION_AT, byNearness, gauge, distanceToLevel } from './lib/gauge.j
 import { isOldReading } from './lib/age.js';
 import { matchesSearch, matchesOnly, sourcesDiffer } from './lib/filter.js';
 import { groupStations } from './lib/groups.js';
-import { ZARATE, UPSTREAM_IDS, DOWNSTREAM_ID } from './lib/focus.js';
+import { ZARATE, UPSTREAM_IDS, DOWNSTREAM_ID, INA_SOURCES } from './lib/focus.js';
 import { joinSources } from './lib/prefectura.js';
 import { changeText, changeDirection, forecastDays, peakAhead } from './lib/trend.js';
 import { chart, chartHour } from './lib/chart.js';
 import { drawChart, drawWhenSeen, runRiver, fillGauges, regroup, rollHeights, rollWhenSeen } from './motion.js';
 import { createMap } from './map.js';
 import { renderSources } from './sources.js';
-import { LINKS } from './lib/links.js';
+import { LINKS, heightSource, levelsSource, origin } from './lib/links.js';
 import { evacuationBar, toEvacuation, peakChange } from './lib/evacuation.js';
 import { snapshotNotice } from './lib/notice.js';
 import { fetchSnapshot, savedSnapshot, isNewer } from './lib/load.js';
@@ -267,19 +267,19 @@ function renderFocus(town, now) {
           <span class="badge">${old ? 'Dato viejo' : statusIcon(stationStatus(station)) + (stationStatus(station) === 'evacuation' ? 'Nivel de evacuación' : escapeHtml(statusLabel(station)))}</span>
         </div>
         <strong>${reading ? formatMetres(reading.height) : '—'}</strong>
-        ${reading ? `<p class="measured">Medido ${formatWhen(reading.observedAt, now)}, ${sourceName(station)}</p>` : ''}
+        ${reading ? `<p class="measured">Medido ${formatWhen(reading.observedAt, now)}, ${sourceLinked(station)}</p>` : ''}
         <p>${toEvacuation(station, now) ?? ''}</p>
         ${renderBar(station, now)}
       </header>
       <div class="card-body">
         ${factList([
-          ...stationFacts(station, now),
+          ...stationFacts(station, now, { levels: levelsArrow(station) }),
           ...(next ? [['Máxima en 24 h, modelo de INA', `<b>${formatMetres(next.middle)}</b><br>${next.low === null || next.high === null ? 'Rango: sin dato' : `Rango: ${plain(next.low)} a ${formatMetres(next.high)}`}<br>${formatWhen(next.at, now)}`]] : []),
         ])}
         ${sourcesNote(station)}
         <h3 id="chart-title">Altura medida y modelo de INA</h3>
         <div class="chart-box" id="chart-box"></div>
-        ${chartKey(town)}
+        ${chartKey(town, true)}
         <p class="other-levels"><a class="link link-primary" href="#fuentes">Ver fuentes</a></p>
       </div>
     </article>`;
@@ -314,10 +314,12 @@ const atHour = (at, now) => (at ? `, ${formatWhen(at, now)}` : '');
 
 const swatch = (name) => `<svg viewBox="0 0 26 12" width="26" height="12" aria-hidden="true">${name === 'range' ? '<rect class="chart-range" width="26" height="12"/>' : `<path class="chart-${name}" d="M2 6H24"/>`}</svg>`;
 
-function chartKey({ forecast }) {
+// In the Focus each line also leads to its source.
+function chartKey({ id, forecast }, linked = false) {
+  const { sensor } = INA_SOURCES[id];
   const keys = [
-    ['line', 'Medido'],
-    ...(forecast ? [['model', 'Modelo de INA'], ['range', 'Rango posible']] : []),
+    ['line', linked ? origin({ publisher: 'el INA', href: LINKS.sensor(sensor) }, 'las alturas medidas', 'Medido') : 'Medido'],
+    ...(forecast ? [['model', linked ? `Modelo de ${origin(forecastSource(id), 'los valores del modelo', 'INA')}` : 'Modelo de INA'], ['range', 'Rango posible']] : []),
   ];
   return `<ul class="chart-key">${keys.map(([name, text]) => `<li>${swatch(name)}${text}</li>`).join('')}</ul>`;
 }
@@ -361,6 +363,8 @@ function drawInto(box, subject, now) {
   box.classList.remove('reading');
 }
 
+const forecastSource = (id) => ({ publisher: 'el INA', href: LINKS.forecast(INA_SOURCES[id].model, INA_SOURCES[id].forecast) });
+
 // Two tables side by side, each as its source publishes it. The page adds no reading of
 // its own: whether a height is an alert to come is for those who use it to say.
 function renderNext(town, now) {
@@ -384,7 +388,7 @@ const panel = (title, source, head, rows) => `
 const plain = (height) => formatMetres(height).replace(' m', '');
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
-function forecastTable({ forecast }, now) {
+function forecastTable({ id, forecast }, now) {
   const rows = forecastDays(forecast, now).map(({ at, middle, low, high }) => [
     capital(formatDay(at)),
     `<b>${formatMetres(middle)}</b>`,
@@ -392,7 +396,7 @@ function forecastTable({ forecast }, now) {
     low === null || high === null ? '—' : `${plain(low)} a ${formatMetres(high)}`,
   ]);
   return panel(
-    'Pronóstico de altura',
+    `Pronóstico de ${origin(forecastSource(id), 'el pronóstico de altura', 'altura')}`,
     `Resultado de un modelo de INA, no una medición${forecast ? `. Emitido el ${formatArgentineTime(forecast.madeAt)}` : ''}`,
     ['Día', 'Máxima', 'Hora', 'Rango posible'],
     rows,
@@ -407,7 +411,8 @@ function rainTable(rain) {
     .map(([period, [low, high]]) => [period, `<b>${low} mm</b>`, `<b>${high} mm</b>`]);
   const models = Object.entries(rain?.byModel ?? {}).filter(([, totals]) => totals.some((mm) => mm !== null)).map(([model]) => MODELS[model]);
   const source = `${rows.length ? `Desde el ${formatArgentineTime(snapshot.collectedAt)}. Menor y mayor de ${models.join(', ')}. ` : ''}Datos de <a class="link link-primary" href="${LINKS.openMeteoLicence}" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)`;
-  return panel('Lluvia prevista acumulada', source, ['Primeras', 'Mínima', 'Máxima'], rows);
+  const title = `Lluvia prevista ${origin({ publisher: 'Open-Meteo', href: LINKS.openMeteo }, 'el pronóstico de lluvia', 'acumulada')}`;
+  return panel(title, source, ['Primeras', 'Mínima', 'Máxima'], rows);
 }
 
 // "+0,30 m" or "−0,62 m".
@@ -480,18 +485,27 @@ function sourcesNote({ id, ina, prefectura, sameLevels, differs, levelsFrom }) {
 const sourceName = ({ reading, fromSensor }) =>
   reading.source === 'Prefectura' ? 'Prefectura' : fromSensor ? 'sensor publicado por INA' : 'INA';
 
+// The publisher with the arrow that opens the height at its page. One for each Station.
+function sourceLinked(station) {
+  const name = sourceName(station);
+  const last = name.split(' ').at(-1);
+  return `${name.slice(0, -last.length)}${origin(heightSource(station), `la altura de ${station.name}`, last)}`;
+}
+
+const levelsArrow = (station) => origin(levelsSource(station), `los niveles de ${station.name}`);
+
 // Between two daily Readings on these rivers the tide moves as much as a flood.
 const TIDAL = ['RIODELAPLATA', 'LUJAN', 'PARANADELASPALMAS', 'PARANAGUAZU', 'CHANA', 'LATINTA'];
 
 // The same rows in the same order for every Station, on the map and on the Focus card, so
-// they can be compared.
-const stationFacts = (station, now) => [
+// they can be compared. The Focus says its height's source above and leads to its levels here.
+const stationFacts = (station, now, { levels = '' } = {}) => [
   ['Nivel de alerta', levelFact(station.alertLevel, station)],
-  ['Nivel de evacuación', levelFact(station.evacuationLevel, station)],
+  ['Nivel de evacuación', levelFact(station.evacuationLevel, station) + levels],
   station.peak24h
     ? ['Variación de la máxima de 24 h', signed(station.peak24h.change)]
     : ['Variación en 24 h', `${signed(station.change24h)}${changeUntil(station)}`],
-  ['Medido', station.reading ? `${measured(station.reading, now)}<br><small>${sourceName(station)}</small>` : '—'],
+  ['Medido', station.reading ? `${measured(station.reading, now)}<br><small>${levels ? sourceName(station) : sourceLinked(station)}</small>` : '—'],
   ...(station.prefectura?.reading && station.reading.source !== 'Prefectura'
     ? [['Última altura de Prefectura', `${formatMetres(station.prefectura.reading.height)}<br>${measured(station.prefectura.reading, now)}`]]
     : []),
@@ -598,7 +612,7 @@ function renderMore(station, now) {
     river ? `Río: ${escapeHtml(river)}` : '',
     distanceToLevel(station) ?? '',
     Number.isFinite(change7d) ? changeText(change7d, '7 días') + (Number.isFinite(station.change24h) && changeUntil(station) ? `, ${untilIna(station, now)}` : '') : '',
-    reading ? `Medido ${formatDataAge(now - Date.parse(reading.observedAt))}` : '',
+    reading ? `Medido ${formatDataAge(now - Date.parse(reading.observedAt))}, ${sourceLinked(station)}` : '',
   ].filter(Boolean);
   return `
     <h5>${town ? 'Altura medida y modelo de INA' : 'Últimos 7 días'}</h5>

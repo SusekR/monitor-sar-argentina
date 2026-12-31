@@ -15,7 +15,10 @@ const MODEL_NAMES = {
   icon_seamless: 'ICON (Alemania)',
 };
 
-const link = (href, text) => `<a class="link link-primary" href="${href}" target="_blank" rel="noopener">${text}</a>`;
+const link = (href, text) => `<a class="link link-primary" href="${href.replaceAll('&', '&amp;')}" target="_blank" rel="noopener">${text}</a>`;
+// The way to the source closes every part, one button for each page.
+const verify = (...pages) => `
+    <p class="verify"><span>Ver en la fuente:</span>${pages.map(([href, text]) => `<a class="btn btn-sm" href="${href.replaceAll('&', '&amp;')}" target="_blank" rel="noopener">${text}</a>`).join('')}</p>`;
 const levels = ({ alertLevel, evacuationLevel }) =>
   alertLevel === null && evacuationLevel === null
     ? 'No publica'
@@ -53,7 +56,25 @@ const table = (head, rows) => `
 export function renderSources(snapshot) {
   const zarate = snapshot.stations.find((station) => station.id === ZARATE);
   const town = snapshot.focus.find(({ id }) => id === ZARATE) ?? {};
-  return [levelsItem(snapshot), heightItem(zarate, town, snapshot), forecastItem(town, zarate), rainItem(town.rain), causesItem(), othersItem(snapshot), oursItem()].join('');
+  return [matchItem(zarate), levelsItem(snapshot), heightItem(zarate, town, snapshot), forecastItem(town, zarate), rainItem(town.rain), causesItem(), othersItem(snapshot), oursItem()].join('');
+}
+
+// What to look at before saying that a figure and its source do not agree.
+function matchItem(zarate) {
+  return item(
+    'Si un número no coincide con la fuente',
+    'Casi siempre es otra hora de la misma medición',
+    `
+    <p>La flechita junto a cada dato abre la página del organismo que lo publicó.</p>
+    <ul>
+      <li><b>Compará la misma hora.</b> La fuente puede tener una medición más nueva: esta página se actualiza más o menos cada hora.</li>
+      <li><b>En las tablas de INA,</b> la medición más nueva es la última fila y la altura está en la columna “valor”, en metros. Las horas son de Argentina.</li>
+      <li><b>En el pronóstico de INA</b> hay tres valores por hora: mínimo, medio y máximo. INA lo renueva cada 3 horas, y los valores cambian.</li>
+      <li><b>Los niveles de Zárate</b> son los de Prefectura. INA publica otros: ${levels(zarate)}.</li>
+      <li><b>Redondeo:</b> esta página muestra dos decimales.</li>
+      <li><b>El sitio de Prefectura</b> puede no abrir desde fuera de la región.</li>
+    </ul>`,
+  );
 }
 
 function levelsItem(snapshot) {
@@ -79,7 +100,7 @@ function levelsItem(snapshot) {
     ${otherScale.map(({ name, ina, prefectura }) => `<p>En ${name} no se usa la altura de INA (${formatMetres(ina.reading.height)}, ${formatArgentineTime(ina.reading.observedAt)}): no corresponde a la escala de Prefectura, que da ${formatMetres(prefectura.reading.height)}.</p>`).join('')}
     <p>Datos de Prefectura leídos el ${formatArgentineTime(comparison.readAt)}.${comparison.kept ? ' En esta actualización su sitio no respondió: son los últimos que pudimos leer.' : ''}
     Las otras ${snapshot.stations.length - comparison.compared} estaciones no se encontraron en la tabla de Prefectura.</p>
-    <p>Verificar: ${link(LINKS.prefectura, 'tabla de Prefectura')} · ${link(LINKS.inaMap, 'mapa de INA')}</p>`,
+    ${verify([LINKS.prefectura, 'tabla de Prefectura'], [LINKS.inaMap, 'mapa de INA'])}`,
   );
 }
 
@@ -100,7 +121,7 @@ function heightItem(zarate, { check }, { stations }) {
     }
     <p>En este tramo el río sube y baja con la marea todos los días. Por eso comparamos el máximo de las últimas 24 horas con
     el de las 24 anteriores, y no dos momentos sueltos. ${byPeak.length ? `Se calcula así en las estaciones que miden durante todo el día (hoy: ${byPeak.join(', ')}); en las demás, entre dos lecturas.` : ''}</p>
-    <p>Verificar: ${link(LINKS.sensor(sensor), 'mediciones del sensor en INA')} · ${link(LINKS.prefectura, 'tabla de Prefectura')}</p>`,
+    ${verify([LINKS.sensor(sensor), 'mediciones del sensor en INA'], [LINKS.prefectura, 'tabla de Prefectura'])}`,
   );
 }
 
@@ -123,7 +144,7 @@ function forecastItem({ forecast, fit }, zarate) {
     }
     ${gap === null ? '' : `<p><b>Modelo y medición, a la misma hora:</b> el modelo da ${formatMetres(forecast.expectedNow)} y el sensor midió ${formatMetres(zarate.reading.height)}. Diferencia: ${formatMetres(Math.abs(gap))}.</p>`}
     <p><b>Límite:</b> INA lo presenta como experimental y en desarrollo. La tabla muestra la máxima de cada día y el rango posible para esa hora, que INA llama banda de error. Va entre los valores que INA llama 01 y 99, y mide lo mismo en todas las horas: no se agranda para los días más lejanos. En el gráfico, la curva del modelo para los días ya pasados está ajustada por INA a lo medido.</p>
-    <p>Verificar: ${link(LINKS.forecast(model, series), 'valores del pronóstico en INA')} · ${link(LINKS.inaDelta, 'gráfico de INA para Zárate')}</p>`,
+    ${verify([LINKS.forecast(model, series), 'valores del pronóstico en INA'], [LINKS.inaDelta, 'gráfico de INA para Zárate'])}`,
   );
 }
 
@@ -140,7 +161,8 @@ function rainItem(rain) {
     <p>Los datos son de Open-Meteo (licencia CC BY 4.0). Esta página suma la lluvia de cada hora y redondea al milímetro.</p>
     <p><b>Límite:</b> no es un pronóstico del Servicio Meteorológico Nacional (SMN), el organismo oficial del clima en Argentina.
     Para alertas por tormenta, ver ${link(LINKS.smn, 'smn.gob.ar')}.</p>
-    <p>Verificar: ${link(LINKS.openMeteo, 'Open-Meteo')}, para la latitud −34,10 y la longitud −59,01</p>`,
+    <p>Su página está en inglés. El gráfico está más abajo, en “API Response”; si lo pide, tocá “Reload Chart”.</p>
+    ${verify([LINKS.openMeteo, 'lluvia para Zárate en Open-Meteo'])}`,
   );
 }
 
@@ -152,7 +174,7 @@ const causesItem = () =>
     <p>El estudio de 2017 nombra dos causas principales de inundación en el Delta: las crecidas del Paraná y las sudestadas en el Río de la Plata.
     El de 2015 calcula con un modelo que el efecto de una sudestada llega a Zárate y sigue más allá, Paraná adentro.</p>
     <p><b>Límite:</b> no encontramos publicado cuánto tarda una crecida en llegar a Zárate, así que la página no pone fechas de llegada.</p>
-    <p>Verificar: ${link(LINKS.study2017, 'estudio de 2017')} · ${link(LINKS.study2015, 'estudio de 2015')}</p>`,
+    ${verify([LINKS.study2017, 'estudio de 2017'], [LINKS.study2015, 'estudio de 2015'])}`,
   );
 
 function othersItem({ stations, comparison, collectedAt }) {
@@ -181,7 +203,7 @@ function othersItem({ stations, comparison, collectedAt }) {
         : ''
     }
     <p>Los datos se reunieron el ${formatArgentineTime(collectedAt)}. Se actualizan cada hora.</p>
-    <p>Verificar: ${link(LINKS.inaMap, 'mapa de INA')} · ${link(LINKS.prefectura, 'tabla de Prefectura')}</p>`,
+    ${verify([LINKS.inaMap, 'mapa de INA'], [LINKS.prefectura, 'tabla de Prefectura'])}`,
   );
 }
 
@@ -197,5 +219,5 @@ const oursItem = () =>
       <li>El total de lluvia de cada modelo en 24, 48 y 72 horas.</li>
     </ul>
     <p>El estado (normal, alerta o evacuación) sale de comparar la última altura con los niveles de Prefectura o de INA, como se explica arriba. Donde dan otro estado, se dice al lado.</p>
-    <p>Verificar: ${link(LINKS.code, 'código de la página')}</p>`,
+    ${verify([LINKS.code, 'código de la página'])}`,
   );
