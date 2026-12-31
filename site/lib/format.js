@@ -35,7 +35,10 @@ export function formatArgentineTime(iso) {
   const parts = Object.fromEntries(
     argentineTime.formatToParts(new Date(iso)).map((p) => [p.type, p.value]),
   );
-  return `${parts.day}/${parts.month} ${parts.hour}:${parts.minute}`;
+  // For Argentina the browser writes "1/1" even when asked for two digits, and the rest of the
+  // page reads the day and the hour by their place.
+  const two = (value) => value.padStart(2, '0');
+  return `${two(parts.day)}/${two(parts.month)} ${two(parts.hour)}:${two(parts.minute)}`;
 }
 
 const yearName = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric' });

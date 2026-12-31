@@ -49,3 +49,13 @@ test('a moment is told against today in Argentina, not in UTC', () => {
 test('the last update has the full date, in Argentina', () => {
   assert.equal(formatDateTime('2027-01-01T01:05:00Z'), '31/12/2026 22:05');
 });
+
+test('the first days of a month keep their day and their whole hour', () => {
+  const now = Date.parse('2027-01-01T23:00:00Z'); // 1 January, 20:00 in Argentina
+  assert.equal(formatArgentineTime('2027-01-01T10:00:00Z'), '01/01 07:00');
+  assert.equal(formatDay('2027-01-01T10:00:00Z'), 'vie 01');
+  assert.equal(formatWhen('2027-01-01T10:00:00Z', now), 'hoy 07:00');
+  assert.equal(formatWhen('2027-01-02T20:00:00Z', now), 'mañana 17:00');
+  assert.equal(formatWhen('2026-12-31T09:00:00Z', now), 'jue 31/12 06:00');
+  assert.equal(formatDateTime('2027-01-01T10:00:00Z'), '01/01/2027 07:00');
+});

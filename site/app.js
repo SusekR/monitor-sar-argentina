@@ -321,7 +321,7 @@ function chartKey({ id, forecast }, linked = false) {
     ['line', linked ? origin({ publisher: 'el INA', href: LINKS.sensor(sensor) }, 'las alturas medidas', 'Medido') : 'Medido'],
     ...(forecast ? [['model', linked ? `Modelo de ${origin(forecastSource(id), 'los valores del modelo', 'INA')}` : 'Modelo de INA'], ['range', 'Rango posible']] : []),
   ];
-  return `<ul class="chart-key">${keys.map(([name, text]) => `<li>${swatch(name)}${text}</li>`).join('')}</ul>`;
+  return `<ul class="chart-key">${keys.map(([name, text]) => `<li>${swatch(name)}<span>${text}</span></li>`).join('')}</ul>`;
 }
 
 // The chart is drawn for the width it has, so its text never shrinks or grows.
