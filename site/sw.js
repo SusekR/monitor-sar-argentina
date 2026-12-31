@@ -11,12 +11,12 @@ const REST_MS = 30_000;
 const FILES = [
   './',
   'app.js',
+  'emblema-enlace.png',
   'icono-180.png',
   'icono-pestana.png',
   'logo-sar.png',
   'map.js',
   'map/map.json',
-  'miniatura.png',
   'motion.js',
   'sources.js',
   'styles.css',
