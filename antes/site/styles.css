@@ -157,6 +157,41 @@ h3 {
   text-wrap: pretty;
 }
 
+/* The small arrow that opens a figure's source. It takes the colour of the text beside it, and
+   its press area is a finger wide without taking any room. */
+.keep {
+  white-space: nowrap;
+}
+
+.origin {
+  position: relative;
+  display: inline-block;
+  margin-left: 0.2rem;
+  border-radius: 0.2rem;
+  color: inherit;
+  line-height: 1;
+  opacity: 0.75;
+}
+
+.origin svg {
+  display: block;
+}
+
+.origin::after {
+  content: '';
+  position: absolute;
+  inset: -1.05rem;
+}
+
+.origin:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+/* Beside the levels it hangs in the margin, so the figures stay in line. */
+.town .facts .origin {
+  margin-right: calc(-11px - 0.2rem);
+}
+
 /* Header */
 
 .top {
@@ -1953,6 +1988,23 @@ h3 {
 
 .source ul {
   padding-left: 1.2rem;
+}
+
+.source .verify {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.verify .btn {
+  --btn-color: var(--color-base-100);
+  --btn-border: var(--color-neutral);
+  --btn-fg: var(--color-primary);
+  height: auto;
+  min-height: 2.75rem;
+  padding-block: 0.4rem;
+  font-size: var(--text-s);
 }
 
 .source .collapse-content > .table-box {

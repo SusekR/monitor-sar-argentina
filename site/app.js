@@ -321,7 +321,7 @@ function chartKey({ id, forecast }, linked = false) {
     ['line', linked ? origin({ publisher: 'el INA', href: LINKS.sensor(sensor) }, 'las alturas medidas', 'Medido') : 'Medido'],
     ...(forecast ? [['model', linked ? `Modelo de ${origin(forecastSource(id), 'los valores del modelo', 'INA')}` : 'Modelo de INA'], ['range', 'Rango posible']] : []),
   ];
-  return `<ul class="chart-key">${keys.map(([name, text]) => `<li>${swatch(name)}${text}</li>`).join('')}</ul>`;
+  return `<ul class="chart-key">${keys.map(([name, text]) => `<li>${swatch(name)}<span>${text}</span></li>`).join('')}</ul>`;
 }
 
 // The chart is drawn for the width it has, so its text never shrinks or grows.
@@ -554,6 +554,9 @@ async function showMap() {
   }
 }
 
+// Says that a row opens, and once open that it closes; styles.css shows one of the two.
+const SEE_MORE = '<span class="see-more"><span class="when-closed">Ver más</span><span class="when-open">Ver menos</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 5-5"/></svg></span>';
+
 // One Station: its bar, and once pressed its last seven days and the rest of what is known.
 function renderStation(station, now) {
   const { id, reading } = station;
@@ -576,6 +579,7 @@ function renderStation(station, now) {
             <span>${levels || 'Sin niveles publicados'}</span>
             <span>${reading ? `${formatWhen(reading.observedAt, now)}, ${sourceName(station)}${isOldReading(reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}` : 'Sin lectura reciente'}</span>
           </span>
+          ${SEE_MORE}
           ${station.differs ? sourcesNote(station) : ''}
         </summary>
         <div class="station-more">${list.stations.has(id) ? renderMore(station, now) : ''}</div>
