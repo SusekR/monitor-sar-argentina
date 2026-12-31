@@ -1,7 +1,7 @@
 // Reads the Snapshot and keeps the last good one on the phone, so that the page opens without
 // signal (ADR 0002). `store` is a Cache, or null where the browser gives none.
 
-const SNAPSHOT_URL = 'data/snapshot.json';
+const SNAPSHOT_URL = 'https://susekr.github.io/monitor-sar-argentina/data/snapshot.json';
 
 export async function fetchSnapshot(fetch, store, timeoutMs = 30_000) {
   const response = await fetch(SNAPSHOT_URL, { cache: 'no-cache', signal: AbortSignal.timeout?.(timeoutMs) });

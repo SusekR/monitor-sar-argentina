@@ -1,0 +1,2339 @@
+/* Monitor SAR — light, high contrast, large text for a phone used outdoors.
+   daisyUI components (vendor/daisyui.css) themed here; see DESIGN.md. */
+
+@font-face {
+  font-family: Inter;
+  src: url('vendor/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+[data-theme='monitor'] {
+  color-scheme: light;
+
+  --color-base-100: #fff;
+  --color-base-200: #eef2f7;
+  --color-base-300: #cdd6e1;
+  --color-base-content: #0f1b2d;
+  --color-primary: #002886;
+  --color-primary-content: #fff;
+  --color-secondary: #0b7a8a;
+  --color-secondary-content: #fff;
+  --color-accent: #0b7a8a;
+  --color-accent-content: #fff;
+  --color-neutral: #48566a;
+  --color-neutral-content: #fff;
+  --color-info: #0b7a8a;
+  --color-info-content: #fff;
+  --color-error: #c21a1a;
+  --color-error-content: #fff;
+  --color-warning: #f2b200;
+  --color-warning-content: #1a1a1a;
+  --color-success: #1f7a4d;
+  --color-success-content: #fff;
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --size-selector: 0.28125rem;
+  --size-field: 0.3125rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  /* Four sizes and one great figure; each has one job (DESIGN.md). */
+  --text-s: 0.85rem;
+  --text-m: 1rem;
+  --text-l: 1.25rem;
+  --text-xl: 1.75rem;
+
+  --ink-soft: #48566a;
+  /* What was measured is blue-green, in figures, lines and gauges; what a model says is navy. */
+  --measured: #0b7a8a;
+  --forecast: var(--color-primary);
+  --water: var(--measured);
+  /* Amber is too light for a line or an edge on white. */
+  --amber-line: #a87400;
+  /* Under white text: ochre and brick, quieter than the amber and red of the marks. */
+  --panel-alert: #946a10;
+  --panel-evacuation: #a33c3c;
+  /* Depth: what lies on the page, what a finger can lift, what floats over the rest. */
+  --rest: 0 1px 2px rgb(0 30 90 / 0.06), 0 6px 20px -8px rgb(0 30 90 / 0.16);
+  --lifted: 0 2px 4px rgb(0 30 90 / 0.08), 0 14px 28px -10px rgb(0 30 90 / 0.28);
+  --floating: 0 4px 10px rgb(0 20 60 / 0.14), 0 20px 44px -12px rgb(0 20 60 / 0.4);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-size: 18px;
+  accent-color: var(--color-primary);
+  scrollbar-color: var(--color-neutral) var(--color-base-200);
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: linear-gradient(#c9daf2, var(--color-base-200) 44rem) var(--color-base-200);
+  color: var(--color-base-content);
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+input {
+  color: inherit;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+:focus-visible {
+  outline: 3px solid var(--water);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--strip, 0px) + 1rem);
+}
+
+h2 {
+  font-size: var(--text-xl);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h3 {
+  font-size: var(--text-l);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.lead {
+  max-width: 65ch;
+  margin-block: 0.4rem 1.25rem;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+/* Header */
+
+.top {
+  background: var(--color-base-100);
+}
+
+.navbar {
+  justify-content: space-between;
+  min-height: 0;
+  padding-block: 0.6rem;
+}
+
+.navbar-start,
+.navbar-end {
+  width: auto;
+}
+
+.navbar-start {
+  gap: 0.9rem;
+}
+
+.navbar-start img {
+  width: auto;
+  height: 3.1rem;
+}
+
+.navbar-end .btn {
+  text-decoration: none;
+  --btn-fg: var(--color-primary);
+  font-size: var(--text-m);
+}
+
+.top h1 {
+  font-size: var(--text-l);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--color-primary);
+}
+
+/* Under the map: what it shows, and its legend with how many Stations are in each status */
+
+.state h3 {
+  text-wrap: balance;
+}
+
+.state p {
+  margin-top: 0.15rem;
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.counts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.counts b {
+  font-weight: 700;
+}
+
+.other-levels b {
+  color: var(--color-base-content);
+}
+
+.counts .status-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--status-dot);
+}
+
+.collected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.notice {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #e1e8f1;
+  font-size: var(--text-s);
+}
+
+.notice p {
+  padding-block: 0.5rem;
+}
+
+@media (max-width: 47.99rem) {
+  .navbar-end {
+    display: none;
+  }
+}
+
+/* The data shown may not be the present: it stays in sight down the whole page. */
+.stale {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  padding-block: 0.6rem;
+  background: var(--color-neutral);
+  color: #fff;
+  font-size: var(--text-m);
+  text-wrap: pretty;
+  box-shadow: var(--rest);
+}
+
+.stale > span {
+  display: block;
+}
+
+.stale-old {
+  background: var(--panel-alert);
+}
+
+/* How many Stations are in each status: the first line of the page, and the way to each list */
+
+.summary {
+  display: flex;
+  gap: 0.5rem;
+  padding-block: 1rem 0;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-field);
+  background: var(--color-base-100);
+  color: inherit;
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.count span {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+
+.count:hover {
+  border-color: var(--color-primary);
+}
+
+.count b {
+  font-size: var(--text-m);
+}
+
+.count .status-icon {
+  flex: none;
+  color: var(--status-dot);
+}
+
+/* The Focus town, what is expected there, and the map */
+
+.overview {
+  display: grid;
+  gap: 1.75rem;
+  padding-block: 1rem;
+}
+
+.focus,
+.map-section {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+}
+
+.focus > .skeleton {
+  height: 28rem;
+  border-radius: var(--radius-box);
+}
+
+/* The panel takes the colour of the status: navy while normal, so a glance is enough. */
+.town {
+  --panel: var(--color-primary);
+  --panel-ink: var(--color-primary-content);
+  --glow: 86%;
+  --shade: 80%;
+  overflow: hidden;
+  background: var(--color-base-100);
+}
+
+.town.status-evacuation {
+  --panel: var(--panel-evacuation);
+  --glow: 94%;
+}
+
+.town.status-alert {
+  --panel: var(--panel-alert);
+  --glow: 98%;
+  --shade: 90%;
+}
+
+.town:is(.status-no-data, .town-old) {
+  --panel: var(--color-neutral);
+  --panel-ink: var(--color-neutral-content);
+}
+
+.town-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  padding: 1.4rem 1.5rem;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-bottom: 2.3rem;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--panel) var(--glow), #fff), var(--panel) 48%, color-mix(in srgb, var(--panel) var(--shade), #000));
+  color: var(--panel-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.town-now > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.town h2 {
+  color: inherit;
+  font-size: var(--text-xl);
+}
+
+.town-now .badge {
+  letter-spacing: 0.005em;
+  --badge-color: #fff;
+  --badge-fg: #0f1b2d;
+  background: #fff;
+  color: #0f1b2d;
+}
+
+.town-now .badge .status-icon {
+  width: 13px;
+  height: 13px;
+  color: var(--status-dot);
+}
+
+.town-now > strong {
+  font-weight: 750;
+  font-size: clamp(3.4rem, 15vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+.town-now p {
+  text-wrap: balance;
+  font-weight: 700;
+  font-size: var(--text-l);
+}
+
+.town-now .measured {
+  margin-bottom: 0.35rem;
+  font-size: var(--text-s);
+  font-weight: 500;
+}
+
+/* From 0 to the Evacuation level. The marks have an edge in the panel's colour, so they are
+   seen both on the water and on the empty part. */
+.town-now > .bar {
+  display: block;
+  position: relative;
+  margin-top: 0.6rem;
+}
+
+.bar-track {
+  position: relative;
+  height: 1.6rem;
+  overflow: hidden;
+  border-radius: 0.3rem;
+  background: rgb(255 255 255 / 0.26);
+}
+
+/* From the Alert level to the Evacuation level, where the bar ends. */
+.bar-alert {
+  position: absolute;
+  inset: 0 0 0 auto;
+  background: var(--color-warning);
+}
+
+.bar-water {
+  position: absolute;
+  inset: 0 auto 0 0;
+  padding-left: 0.6rem;
+  background: #fff;
+  color: #0f1b2d;
+  font-size: var(--text-s);
+  font-weight: 700;
+  line-height: 1.6rem;
+  white-space: nowrap;
+}
+
+.town-now .bar-over {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 0.3rem auto;
+  font-size: var(--text-s);
+  line-height: 1.2;
+}
+
+/* Points at where the Alert level begins. */
+.bar-over i {
+  display: inline-block;
+  margin: 0 -5px 0 0.35rem;
+  border: 5px solid transparent;
+  border-top: 7px solid currentColor;
+  border-bottom: 0;
+}
+
+.town-now .bar-ends {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  font-size: var(--text-s);
+}
+
+.bar-ends > :first-child {
+  margin-right: auto;
+}
+
+.town-now .bar-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1rem;
+  font-size: var(--text-s);
+  font-weight: 500;
+}
+
+/* On a narrow phone "Nivel de evacuación" needs the room. */
+@media (max-width: 26rem) {
+  .town-now > div,
+  .town-now .bar-ends {
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+  }
+
+  .town .facts > div {
+    gap: 0.75rem;
+  }
+
+  .town-now .badge {
+    padding-inline: 0.4rem;
+    font-size: 0.78rem;
+  }
+
+  .town-now .bar-ends {
+    font-size: 0.75rem;
+  }
+}
+
+.town .card-body {
+  gap: 0.9rem;
+  padding: 1.4rem 1.5rem 1.5rem;
+  font-size: var(--text-m);
+}
+
+/* The chart. Its SVG is drawn in real pixels, so these sizes are what is seen. */
+
+.chart-box {
+  position: relative;
+  min-width: 0;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.chart {
+  display: block;
+  max-width: 100%;
+}
+
+.chart-model {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.chart-model {
+  stroke: var(--forecast);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.chart-range {
+  fill: var(--forecast);
+  opacity: 0.13;
+}
+
+.chart-now {
+  stroke: var(--color-base-content);
+  stroke-width: 1;
+}
+
+.chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-s);
+}
+
+.chart-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chart text {
+  font-size: 14px;
+  fill: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--color-base-100);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.chart .chart-level {
+  font-weight: 600;
+  fill: var(--color-base-content);
+}
+
+.chart-day,
+.chart-metre {
+  stroke: var(--color-base-300);
+  stroke-width: 1;
+}
+
+.chart-day {
+  stroke-dasharray: 2 4;
+}
+
+.chart-water {
+  fill: url(#water-depth);
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--water);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-alert,
+.chart-evacuation {
+  stroke-width: 2;
+}
+
+.chart-alert {
+  stroke: var(--amber-line);
+}
+
+.chart-evacuation {
+  stroke: var(--color-error);
+}
+
+.chart-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  fill: var(--water);
+  stroke: var(--color-base-100);
+  stroke-width: 2.5;
+}
+
+/* The hour under the finger or the mouse */
+.chart-read {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto auto 0;
+  display: grid;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius-field);
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+  font-size: var(--text-s);
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--floating);
+  transform: translate(calc(var(--x) + var(--shift)), calc(var(--y) - 100% - 0.7rem));
+}
+
+/* What is expected: three figures, each with its one line of context */
+
+.stats {
+  display: grid;
+  grid-auto-flow: row;
+  gap: 1.75rem;
+  overflow: visible;
+  border-radius: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats .stat {
+  align-content: start;
+  padding: 1.4rem 1.5rem 1rem;
+  border: 0;
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+}
+
+.stat h3 {
+  color: var(--forecast);
+}
+
+.stat-desc {
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+  white-space: normal;
+}
+
+.stat .table {
+  margin-top: 0.9rem;
+  border-radius: 0;
+}
+
+.stat .table tr {
+  font-size: var(--text-m);
+}
+
+.stat .table :is(th, td) {
+  white-space: nowrap;
+  padding: 0.55rem 0.6rem 0.55rem 0;
+  font-size: inherit;
+  font-weight: 400;
+  border-color: var(--color-base-300);
+}
+
+.stat .table :is(th, td):last-child {
+  padding-right: 0;
+  text-align: right;
+}
+
+.stat .table thead th {
+  padding-block: 0 0.4rem;
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
+/* The figure to read first in each row */
+.stat .table b {
+  font-weight: 700;
+  color: var(--forecast);
+}
+
+@media (min-width: 64rem) {
+  .stats {
+    grid-template-columns: 1.3fr 1fr;
+  }
+}
+
+/* Map */
+
+.map-section {
+  gap: 1rem;
+  padding: 1.4rem 1.5rem 1.25rem;
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+}
+
+.map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.map-head h2 {
+  font-size: var(--text-l);
+  font-weight: 650;
+}
+
+.join .btn:not(.btn-primary) {
+  --btn-color: var(--color-base-100);
+  --btn-border: var(--color-neutral);
+}
+
+.join .btn {
+  padding-inline: 0.75rem;
+  font-size: var(--text-s);
+}
+
+.map {
+  isolation: isolate;
+  height: 60svh;
+  min-height: 22rem;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: #cfe4e8;
+  font: inherit;
+}
+
+.map-station {
+  display: grid;
+  place-items: center;
+}
+
+.map-station .status-icon {
+  box-sizing: content-box;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--status-dot);
+}
+
+/* Where Prefectura's levels and INA's give another status. */
+.map-differs {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 15px;
+  height: 15px;
+  fill: var(--color-base-content);
+  stroke: #fff;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+/* What needs attention stands out from what does not. */
+.map-station:is(.status-evacuation, .status-alert) .status-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.map-focus .status-icon {
+  width: 15px;
+  height: 15px;
+  outline: 3px solid var(--color-primary);
+}
+
+/* A Station in evacuation sends out a pulse: it leaves from under the circle, spreads and
+   fades to nothing, so its restart is never seen. Without motion it is a still disc. */
+.map-halo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--color-error);
+  opacity: 0.18;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-halo::before {
+    animation: halo 2.2s linear infinite;
+  }
+}
+
+@keyframes halo {
+  from {
+    transform: scale(0.3);
+    opacity: 0.55;
+    animation-timing-function: cubic-bezier(0.25, 0.5, 0.5, 1);
+  }
+  85%,
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* Places: quieter than any Station, and told apart by size and case. */
+.map-place span {
+  position: absolute;
+  translate: -50% -50%;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: #566477;
+  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+}
+
+.map-country span {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #48566a;
+}
+
+.map-province span {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.map-water span,
+.map-river span {
+  font-style: italic;
+  color: #0b6473;
+}
+
+.map-city .bottom {
+  --gap: 5px;
+  translate: -50% var(--gap);
+}
+
+.map-city .top {
+  --gap: 5px;
+  translate: -50% calc(-100% - var(--gap));
+}
+
+.map-city .right {
+  --gap: 9px;
+  translate: var(--gap) -50%;
+}
+
+.map-city .left {
+  --gap: 9px;
+  translate: calc(-100% - var(--gap)) -50%;
+}
+
+.map-city .far {
+  --gap: 22px;
+}
+
+.map-city::before {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #7f8da0;
+}
+
+.leaflet-tooltip.map-name {
+  padding: 0 0.3rem;
+  border: 0;
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: none;
+  font-size: var(--text-s);
+  font-weight: 600;
+  color: var(--color-base-content);
+}
+
+.leaflet-tooltip.map-name::before {
+  display: none;
+}
+
+.leaflet-tooltip.map-name-focus {
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-selector);
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  font-size: var(--text-s);
+}
+
+.map .leaflet-bar a {
+  width: 2.6rem;
+  height: 2.6rem;
+  line-height: 2.5rem;
+  color: var(--color-base-content);
+}
+
+.map .leaflet-control-attribution {
+  font-size: 0.65rem;
+}
+
+.map {
+  container-type: inline-size;
+}
+
+/* Over the zoom buttons, clear of the credits. */
+.map-card {
+  position: absolute;
+  z-index: 1100;
+  right: 0.5rem;
+  bottom: 1.6rem;
+  left: 0.5rem;
+  display: flex;
+  max-height: calc(100% - 7.5rem);
+  border-radius: 0.75rem;
+  background: var(--color-base-100);
+  box-shadow: var(--floating);
+  color: var(--color-base-content);
+  font-size: var(--text-s);
+  line-height: 1.4;
+  cursor: auto;
+  outline: 0;
+  scroll-margin: 0.75rem;
+}
+
+.map-card[hidden] {
+  display: none;
+}
+
+.map-card-text {
+  flex: 1;
+  min-width: 0;
+  padding: 0 1rem 0.8rem;
+  border-radius: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.map-close {
+  position: absolute;
+  z-index: 3;
+  top: 0.3rem;
+  right: 0.3rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+  cursor: pointer;
+}
+
+.map-close:hover {
+  background: var(--color-base-300);
+}
+
+.map-close:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* The name stays while the rest scrolls, so nothing passes under the close button. */
+.map-card h3 {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  width: 100%;
+  margin-bottom: -0.4rem;
+  padding: 0.8rem 2.5rem 0.5rem 0;
+  background: var(--color-base-100);
+}
+
+@container (min-width: 30rem) {
+  .map-card {
+    top: 0.75rem;
+    right: 0.75rem;
+    bottom: auto;
+    left: auto;
+    width: 17.5rem;
+    max-height: calc(100% - 2.75rem);
+  }
+}
+
+/* There is more below: on a phone for the page, and in a card of the map with a long text */
+.more-below {
+  position: absolute;
+  z-index: 2;
+  bottom: 0.4rem;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-left: -1.125rem;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: var(--floating);
+  color: var(--color-primary-content);
+  cursor: pointer;
+}
+
+/* A finger needs more than the circle it sees. */
+.more-below::after {
+  content: '';
+  position: absolute;
+  inset: -0.35rem;
+}
+
+.more-below:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.page-more {
+  position: fixed;
+  z-index: 5;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-left: -1.625rem;
+}
+
+.page-more svg {
+  width: 26px;
+  height: 26px;
+}
+
+.more-below[hidden] {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .page-more {
+    display: none;
+  }
+}
+
+.map-chosen .status-icon {
+  outline: 3px solid var(--color-base-content);
+  outline-offset: 2px;
+}
+
+.popup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+
+.popup p {
+  margin: 0;
+}
+
+.popup .btn {
+  margin-left: auto;
+}
+
+.popup h3 {
+  font-size: var(--text-l);
+}
+
+.facts {
+  width: 100%;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts small {
+  white-space: normal;
+  font-size: var(--text-s);
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+/* Clipped, or the digits rolling in would show a scroll bar for a moment. */
+.popup .facts {
+  margin-top: 0.2rem;
+  overflow: clip;
+}
+
+.popup .facts > div {
+  gap: 0.75rem;
+  padding-block: 0.18rem;
+}
+
+.popup .facts dd {
+  flex: 0 1 auto;
+}
+
+.town .facts > div:first-child {
+  border-top: 0;
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-block: 0.25rem;
+  border-top: 1px solid var(--color-base-300);
+}
+
+.facts dt {
+  flex: 1 1 0;
+  color: var(--ink-soft);
+}
+
+/* A figure and its unit, or an hour, never part; only the name beside them wraps. */
+.facts dd {
+  flex: 0 1 auto;
+  white-space: nowrap;
+  margin: 0;
+  text-align: right;
+}
+
+@media (max-width: 22rem) {
+  .town .facts dt {
+    flex: 0 0 5.6rem;
+  }
+
+  .town .facts dd {
+    flex: 1 1 0;
+    white-space: normal;
+  }
+}
+
+/* What can make the Focus rise: two causes in words, then the river itself.
+   The river runs down the page on a phone and across it when there is room. */
+
+.coming {
+  padding-block: 2.5rem 1rem;
+}
+
+.river-card {
+  padding: 1.4rem 1.5rem 1.5rem;
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+}
+
+.causes {
+  display: grid;
+  gap: 1.25rem 2.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--color-base-300);
+}
+
+.causes h3 {
+  margin-bottom: 0.25rem;
+}
+
+.causes b,
+.stop-change.rising {
+  font-weight: 700;
+  color: var(--measured);
+}
+
+.river-key {
+  padding-top: 1.1rem;
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
+.river {
+  --band: 10px;
+  margin: 0;
+  padding: 0.75rem 0 0;
+  list-style: none;
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.6rem 1fr auto;
+  grid-template-areas: 'mark name change';
+  align-items: center;
+  gap: 0 0.6rem;
+  min-height: 3.7rem;
+}
+
+/* The river itself, one stretch per stop. */
+.stop-band {
+  transform-origin: top;
+  position: absolute;
+  left: calc(1.3rem - var(--band) / 2);
+  top: 0;
+  bottom: -1px;
+  width: var(--band);
+  background: var(--water);
+}
+
+.stop-down .stop-band {
+  transform-origin: bottom;
+  background: #8cc3cd;
+}
+
+.stop:first-child .stop-band {
+  top: 50%;
+}
+
+.stop:last-child .stop-band {
+  bottom: 50%;
+}
+
+/* Which way the water pushes, where one stretch meets the next. */
+.stop:not(:first-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(1.3rem - 4px);
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--color-primary);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+
+.stop-down:not(:first-child)::after {
+  transform: rotate(225deg);
+}
+
+.stop-mark {
+  position: relative;
+  grid-area: mark;
+  justify-self: center;
+  display: grid;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--color-base-100);
+}
+
+.stop-mark .status-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--status-dot);
+}
+
+.stop-name {
+  grid-area: name;
+  display: grid;
+  font-size: var(--text-s);
+  line-height: 1.25;
+  color: var(--ink-soft);
+}
+
+.stop-name strong {
+  font-size: var(--text-m);
+  color: var(--color-base-content);
+}
+
+.stop-change {
+  grid-area: change;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.stop-here {
+  min-height: 4.6rem;
+}
+
+.stop-here .stop-mark {
+  border: 3px solid var(--color-primary);
+}
+
+.stop-here .stop-name strong {
+  justify-self: start;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-selector);
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+@media (min-width: 48rem) {
+  .causes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 64rem) {
+  .river {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr) 1.25fr 1fr;
+  }
+
+  .stop,
+  .stop-here {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1.7rem 2.8rem auto;
+    grid-template-areas:
+      'change'
+      'mark'
+      'name';
+    gap: 0;
+    min-height: 0;
+    text-align: center;
+  }
+
+  .stop-band {
+    left: 0;
+    right: -1px;
+    top: calc(3.1rem - var(--band) / 2);
+    bottom: auto;
+    width: auto;
+    height: var(--band);
+    transform-origin: left;
+  }
+
+  .stop-down .stop-band {
+    transform-origin: right;
+  }
+
+  .stop:first-child .stop-band {
+    top: calc(3.1rem - var(--band) / 2);
+    left: 50%;
+  }
+
+  .stop:last-child .stop-band {
+    bottom: auto;
+    right: 50%;
+  }
+
+  .stop:not(:first-child)::after {
+    left: -5px;
+    top: calc(3.1rem - 4px);
+    transform: rotate(-45deg);
+  }
+
+  .stop-down:not(:first-child)::after {
+    transform: rotate(135deg);
+  }
+
+  .stop-change {
+    justify-self: center;
+  }
+
+  .stop-name {
+    justify-items: center;
+  }
+
+  .stop-name {
+    margin-top: 0.25rem;
+  }
+
+  .stop-here .stop-name strong {
+    justify-self: center;
+  }
+}
+
+/* Every other Station, in groups that start closed */
+
+.all {
+  padding-block: 2.5rem 1rem;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.75rem;
+}
+
+.group-by {
+  display: grid;
+  gap: 0.25rem;
+  font-size: var(--text-s);
+}
+
+.groups {
+  --join-r: var(--radius-box);
+  display: flex;
+}
+
+.group {
+  border: 0;
+  background: var(--color-base-100);
+}
+
+.group + .group {
+  border-top: 1px solid var(--color-base-300);
+}
+
+.group > summary {
+  transition: background-color 150ms;
+}
+
+.group > summary:hover {
+  background: color-mix(in srgb, var(--color-primary) 5%, transparent);
+}
+
+.group > summary.collapse-title {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.1rem 1rem;
+  min-height: 3.8rem;
+  padding: 0.7rem 3rem 0.7rem 1rem;
+}
+
+.group h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-l);
+  line-height: 1.25;
+}
+
+.group h3 .status-icon,
+.tally .status-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--status-dot);
+}
+
+.tally {
+  display: flex;
+  gap: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tally > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.tally .status-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.tally b {
+  font-size: var(--text-l);
+}
+
+.group > .collapse-content {
+  padding: 0;
+}
+
+.group .stations {
+  overflow: hidden;
+  border-top: 1px solid var(--color-base-300);
+}
+
+.group .station {
+  border-radius: 0;
+  margin-inline: 0;
+}
+
+.group .station:last-child::after {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .stats {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .focus {
+    align-content: stretch;
+  }
+
+  .map-section {
+    grid-template-rows: auto 1fr auto;
+    align-content: stretch;
+  }
+
+  .map {
+    height: 100%;
+    min-height: 24rem;
+  }
+
+}
+
+/* Finding a Station */
+
+.search {
+  background: var(--color-base-100);
+  --input-color: var(--color-neutral);
+  width: 100%;
+  font-size: var(--text-m);
+}
+
+.search input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.search svg {
+  flex: none;
+}
+
+.shown {
+  padding-block: 0.6rem;
+  min-height: 1.2rem;
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.chip {
+  height: 2.3rem;
+  padding-inline: 0.75rem;
+  font-size: var(--text-s);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip:not(.btn-primary) {
+  --btn-color: var(--color-base-100);
+  --btn-border: var(--color-neutral);
+}
+
+/* Stations: one bar each, and its last seven days once pressed */
+
+.stations {
+  isolation: isolate;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-m);
+}
+
+.level-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-s);
+}
+
+.level-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.level-key i {
+  flex: none;
+  height: 1rem;
+}
+
+.key-water {
+  width: 1.6rem;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-neutral);
+}
+
+.key-alert {
+  border-left: 2px dashed var(--color-base-content);
+}
+
+.key-evacuation {
+  border-left: 3px solid var(--color-base-content);
+}
+
+.station {
+  --level: var(--color-neutral);
+  position: relative;
+  border-left: 5px solid var(--status-dot);
+  background: var(--row, var(--color-base-100));
+}
+
+/* Under white figures: the quieter tones of the panel. */
+.station.status-evacuation {
+  --level: var(--panel-evacuation);
+}
+
+.station.status-alert {
+  --level: var(--panel-alert);
+}
+
+.station.status-normal {
+  --level: var(--color-success);
+}
+
+.station + .station {
+  border-top: 1px solid var(--color-base-300);
+}
+
+.station.found {
+  --row: color-mix(in srgb, var(--color-primary) 9%, #fff);
+}
+
+.station summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.station summary::-webkit-details-marker {
+  display: none;
+}
+
+.station-name,
+.station-foot {
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
+.station-name strong {
+  font-size: var(--text-m);
+  color: var(--color-base-content);
+}
+
+.station-trend > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--text-s);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.station-trend {
+  display: grid;
+  justify-items: end;
+  line-height: 1.2;
+}
+
+.station-trend small {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.station-trend svg {
+  width: 13px;
+  height: 13px;
+}
+
+.level,
+.station-foot,
+.station summary > .other-levels {
+  grid-column: 1 / -1;
+}
+
+.level {
+  position: relative;
+  display: block;
+  height: 1.75rem;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--color-base-content) 8%, transparent);
+  font-weight: 700;
+  line-height: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.level-none {
+  background: none;
+}
+
+.level-water {
+  position: absolute;
+  inset: 0 auto 0 0;
+  padding-left: 0.6rem;
+  overflow: hidden;
+  border-radius: 0 4px 4px 0;
+  background: var(--level);
+  color: #fff;
+}
+
+.level-beside {
+  position: absolute;
+  padding-left: 0.5rem;
+}
+
+/* An edge in white, so that they are seen on the water too. */
+.level-alert,
+.level-evacuation {
+  position: absolute;
+  inset-block: -3px;
+  margin-left: -1.5px;
+}
+
+.level-alert {
+  width: 2px;
+  background: repeating-linear-gradient(var(--color-base-content) 0 4px, #fff 4px 7px);
+}
+
+.level-evacuation {
+  width: 3px;
+  background: var(--color-base-content);
+  box-shadow: 0 0 0 1px #fff;
+}
+
+/* The water runs off the end of the bar. */
+.level-above .level-water::after {
+  content: '';
+  position: absolute;
+  right: 0.6rem;
+  top: 0.6rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid #fff;
+  border-width: 2.5px 2.5px 0 0;
+  transform: rotate(45deg);
+}
+
+.station-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.station-more {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  max-width: 46rem;
+  padding: 0.3rem 1rem 1.1rem;
+}
+
+.station-more > * {
+  margin-block: 0;
+}
+
+.station-more h5 {
+  font-size: var(--text-m);
+  font-weight: 700;
+}
+
+/* Room for the figure being read, above the line. */
+.station-more .chart-box {
+  width: 100%;
+}
+
+.chart-point {
+  fill: #fff;
+  stroke: var(--measured);
+  stroke-width: 2;
+}
+
+.station-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1.2rem;
+  font-size: var(--text-s);
+}
+
+.no-chart {
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
+.badge {
+  gap: 0.35rem;
+  padding-inline: 0.55rem;
+  font-size: var(--text-s);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge.old {
+  padding-inline: 0.5rem;
+}
+
+/* Status colours, always paired with an icon and a word. */
+
+.status-evacuation {
+  --status-colour: var(--color-error);
+  --status-dot: var(--color-error);
+}
+
+.status-alert {
+  --status-colour: var(--color-warning);
+  --status-dot: var(--color-warning);
+}
+
+.status-normal {
+  --status-colour: var(--color-success);
+  --status-dot: #2f9e68;
+}
+
+.status-no-data {
+  --status-colour: var(--color-neutral);
+  --status-dot: #76859a;
+}
+
+/* Amber needs an edge to be seen on a light ground. */
+.status-alert .status-icon circle,
+.badge.status-alert .status-icon circle {
+  stroke: var(--amber-line);
+  stroke-width: 1.25;
+}
+
+/* The normal state is the quiet one: a tint, not a solid block. */
+.badge.badge-success {
+  --badge-color: #dff2e7;
+  --badge-fg: #14573a;
+  background: #dff2e7;
+  color: #14573a;
+}
+
+/* Loading, empty, error */
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding-block: 1rem 3rem;
+}
+
+.load-error {
+  margin-bottom: 2rem;
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+/* Footer */
+
+.sources {
+  display: block;
+  margin-top: 2rem;
+  padding-block: 1.25rem;
+  background: #e1e8f1;
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
+.sources p + p {
+  margin-top: 0.4rem;
+}
+
+@media (min-width: 48rem) {
+  .search {
+    width: 20rem;
+  }
+}
+
+/* One line per Station, with the line of the Evacuation level running down the list. */
+@media (min-width: 64rem) {
+  .station summary {
+    grid-template-columns: 15rem minmax(0, 1fr) 7rem 14rem;
+    column-gap: 1.25rem;
+    padding-block: 0.45rem;
+  }
+
+  .station summary > .level {
+    grid-area: 1 / 2;
+  }
+
+  .station-trend {
+    grid-area: 1 / 3;
+    justify-items: start;
+  }
+
+  .station-foot {
+    grid-area: 1 / 4;
+    flex-direction: column;
+  }
+}
+
+/* Sources: who publishes each figure and how it was checked */
+
+.link {
+  text-underline-offset: 0.15em;
+}
+
+.other-levels {
+  font-size: var(--text-s);
+}
+
+.other-levels {
+  color: var(--ink-soft);
+}
+
+.group.source > summary.collapse-title {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.says {
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
+.group.source > .collapse-content {
+  padding-inline: 1rem;
+}
+
+.source .collapse-content > * {
+  max-width: 72ch;
+  margin-block: 0 0.75rem;
+  font-size: var(--text-m);
+}
+
+.source ul {
+  padding-left: 1.2rem;
+}
+
+.source .collapse-content > .table-box {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.source .table {
+  width: auto;
+  border-radius: 0;
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.source .table :is(th, td) {
+  padding-inline: 0 1.5rem;
+  border-bottom: 1px solid var(--color-base-300);
+  white-space: nowrap;
+}
+
+.source thead th {
+  font-weight: 500;
+  color: var(--ink-soft);
+  vertical-align: bottom;
+}
+
+.source td > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.source td .status-icon {
+  width: 12px;
+  height: 12px;
+  color: var(--status-dot);
+}
+
+@media (max-width: 56rem) {
+  .source .table,
+  .source tbody {
+    display: block;
+  }
+
+  .source thead {
+    display: none;
+  }
+
+  .source tr {
+    display: block;
+    padding-block: 0.6rem;
+    border-bottom: 1px solid var(--color-base-300);
+  }
+
+  .source .table tbody th {
+    display: block;
+    padding: 0 0 0.2rem;
+    border: 0;
+    font-size: var(--text-m);
+  }
+
+  .source .table td {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1rem;
+    padding: 0.1rem 0;
+    border: 0;
+  }
+
+  .source td::before {
+    content: attr(data-label);
+    color: var(--ink-soft);
+  }
+}
+
+/* On a phone the cards give their own margin to the figures. */
+@media (max-width: 30rem) {
+  .navbar-start {
+    gap: 0.7rem;
+  }
+
+  .navbar-start img {
+    height: 2.5rem;
+  }
+
+  .top h1 {
+    font-size: 1.08rem;
+    white-space: nowrap;
+  }
+
+  .collected {
+    font-size: 0.78rem;
+  }
+
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .count {
+    flex: 1;
+    flex-direction: column;
+    gap: 0 0.35rem;
+    line-height: 1.25;
+  }
+
+  .chips {
+    gap: 0.35rem;
+  }
+
+  .chip {
+    padding-inline: 0.55rem;
+  }
+
+  .stats .stat,
+  .map-section,
+  .river-card,
+  .town-now,
+  .town .card-body {
+    padding-inline: 1.1rem;
+  }
+
+  .stat .table :is(th, td) {
+    padding-right: 0.35rem;
+  }
+
+  .stat .table tr {
+    font-size: 0.92rem;
+  }
+
+  .stat .table thead th {
+    font-size: 0.78rem;
+  }
+}
+
+a[href='#fuentes'] {
+  white-space: nowrap;
+}
+
+h3,
+.collected {
+  text-wrap: balance;
+}
+
+/* Depth */
+
+.top {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 1px 0 rgb(0 30 90 / 0.08);
+}
+
+.count,
+.town,
+.map-section,
+.stats .stat,
+.river-card,
+.groups {
+  box-shadow: var(--rest);
+}
+
+.groups {
+  border-radius: var(--radius-box);
+}
+
+.btn-primary {
+  background-image: linear-gradient(rgb(255 255 255 / 0.14), transparent);
+}
+
+.water-top,
+.water-foot {
+  stop-color: var(--water);
+}
+
+.water-top {
+  stop-opacity: 0.34;
+}
+
+.water-foot {
+  stop-opacity: 0.04;
+}
+
+/* Water along the foot of Zárate's panel. Its height is always the same: it measures nothing. */
+.town-now::before,
+.town-now::after {
+  --tile: 360px;
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  bottom: -1px;
+  width: calc(100% + var(--tile));
+  height: 2.1rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 40' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 20C60 4 120 4 180 20S300 36 360 20V40H0Z'/%3E%3C/svg%3E") 0 0 / var(--tile) 100% repeat-x;
+  opacity: 0.09;
+}
+
+.town-now::after {
+  height: 1.5rem;
+  background-position-x: 130px;
+  opacity: 0.12;
+}
+
+/* A thin line at the hour being read */
+.chart-box::after {
+  content: '';
+  position: absolute;
+  top: 26px;
+  bottom: 26px;
+  left: 0;
+  width: 1.5px;
+  background: var(--color-base-content);
+  opacity: 0;
+  transform: translateX(var(--x, 0));
+  pointer-events: none;
+}
+
+.chart-box.reading::after {
+  opacity: 0.45;
+}
+
+.station:hover {
+  --row: color-mix(in srgb, var(--color-primary) 4%, #fff);
+}
+
+/* A digit rolling into place, seen through a window one line high */
+.digit {
+  display: inline-block;
+  clip-path: inset(0 -0.5em);
+}
+
+.digit > span {
+  display: inline-block;
+  position: relative;
+}
+
+.digit > span::before {
+  content: attr(data-reel);
+  content: attr(data-reel) / '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  white-space: pre;
+  transform: translateX(-50%);
+}
+
+/* Motion: every rule of it lives here, so that with reduced motion none runs. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .count,
+  .btn,
+  .station,
+  .map-station .status-icon {
+    transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms, background-color 180ms, color 180ms;
+  }
+
+  .count:active,
+  .btn:active {
+    transform: scale(0.96);
+  }
+
+  .chart-read,
+  .chart-box.reading::after {
+    transition: transform 110ms ease-out, opacity 110ms;
+  }
+
+  .group > summary h3 {
+    transition: transform 220ms var(--ease);
+  }
+
+  @media (hover: hover) {
+    .count:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--lifted);
+    }
+
+    .count:active {
+      transform: scale(0.96);
+    }
+
+    .group > summary:hover h3 {
+      transform: translateX(4px);
+    }
+
+    .map-station:hover .status-icon {
+      transform: scale(1.3);
+    }
+  }
+
+  .town-now::before {
+    animation: drift 18s linear infinite;
+    animation-delay: var(--phase, 0ms);
+  }
+
+  .town-now::after {
+    animation: drift 12s linear infinite reverse;
+    animation-delay: var(--phase, 0ms);
+  }
+
+  /* The first screen arrives in order, once. */
+  .ready :is(.summary, .focus, .map-section) {
+    animation: rise 500ms var(--ease) backwards;
+  }
+
+  .ready .focus {
+    animation-delay: 60ms;
+  }
+
+  .ready .map-section {
+    animation-delay: 120ms;
+  }
+
+  .station.found {
+    animation: found 1.4s ease-out;
+  }
+
+  .more-below svg {
+    animation: nudge 1.8s ease-in-out 4;
+  }
+
+  /* It goes on until the map is reached, which takes the arrow away. */
+  .page-more {
+    animation: nudge 1.8s ease-in-out infinite;
+  }
+
+  .page-more svg {
+    animation: none;
+  }
+
+  .map-card {
+    animation: rise 260ms var(--ease);
+  }
+
+  /* What is further down comes up as it is reached. */
+  @supports (animation-timeline: view()) {
+    .stats .stat,
+    .river-card,
+    .groups {
+      animation: rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 8rem;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .skeleton {
+    animation: none;
+  }
+
+  .btn,
+  .group > summary {
+    transition: none;
+  }
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(calc(-1 * var(--tile)));
+  }
+}
+
+/* It only moves: a page that freezes halfway, or is printed, still shows every figure. */
+@keyframes rise {
+  from {
+    transform: translateY(18px);
+  }
+}
+
+@keyframes found {
+  from {
+    background: color-mix(in srgb, var(--color-primary) 30%, #fff);
+  }
+}
