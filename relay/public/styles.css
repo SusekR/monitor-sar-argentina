@@ -1436,7 +1436,7 @@ h3 {
 }
 
 .river-note {
-  margin-top: 1rem;
+  margin-top: 0.9rem;
   font-size: var(--text-s);
   color: var(--ink-soft);
 }
