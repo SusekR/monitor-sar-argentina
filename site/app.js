@@ -432,7 +432,7 @@ function renderComing(now) {
   const directions = new Set(changes.map(changeDirection).filter(Boolean));
 
   $('answer').innerHTML = `
-    ${directions.size === 1 ? badge([...directions][0]) : ''}
+    ${directions.size === 1 ? wayMark([...directions][0]) : ''}
     <p><strong>${weekSentence(changes)}</strong> Cuánto puede cambiar en Zárate lo dice el <a class="link link-primary" href="#next">pronóstico</a>.</p>`;
   $('river').innerHTML = upstream.map(([station, change]) => renderStop(station, change)).join('') + (zarate ? renderArrival(zarate) : '');
 
@@ -445,7 +445,7 @@ function renderComing(now) {
   $('coming').hidden = false;
 }
 
-const badge = (direction) => `<span class="way way-${direction}">${ARROWS[direction]}</span>`;
+const wayMark = (direction) => `<span class="way way-${direction}">${ARROWS[direction]}</span>`;
 const WEEK = { up: 'Subió', down: 'Bajó', flat: 'Igual' };
 
 function renderStop(station, change) {
@@ -460,7 +460,7 @@ function renderStop(station, change) {
         ${escapeHtml(statusLabel(station))}
       </span>
       <span class="stop-change">${
-        direction ? `${badge(direction)}<span>${WEEK[direction]}${change ? ` <b>${plainLength(change)}</b>` : ''}</span>` : '<span>Sin dato de hace una semana</span>'
+        direction ? `${wayMark(direction)}<span>${WEEK[direction]}${change ? ` <b>${plainLength(change)}</b>` : ''}</span>` : '<span>Sin dato de hace una semana</span>'
       }</span>
     </li>`;
 }
