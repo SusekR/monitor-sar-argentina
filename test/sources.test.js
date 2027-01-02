@@ -63,6 +63,22 @@ test('the newest height of the two is shown, with its source', () => {
   assert.deepEqual([newer.reading.height, newer.reading.source], [0.99, 'INA']);
 });
 
+test('a checked sensor gives the height and the status when it is the newest', () => {
+  const morning = '2026-12-25T10:00:00.000Z';
+  const levels = { alertLevel: 4, evacuationLevel: 4.5 };
+  const villa = (sensorAt, scales = { 35: { ...levels, height: 4.45, observedAt: morning } }) =>
+    joinSources({ id: 35, ...levels, reading: { height: 4.35, observedAt: midnight }, change24h: 0.1, sensor: sensorAt && { height: 4.56, observedAt: sensorAt, gap: 0.06 } }, { scales });
+  const newest = villa(noon);
+  assert.deepEqual([newest.status, newest.reading, newest.fromSensor], ['evacuation', { height: 4.56, observedAt: noon, source: 'INA' }, true]);
+  assert.deepEqual([newest.scaleReading.height, newest.prefectura.reading.height, newest.levelsFrom, newest.differs], [4.45, 4.45, 'Prefectura', false]);
+  for (const sensorAt of [morning, midnight, null]) {
+    const scale = villa(sensorAt);
+    assert.deepEqual([scale.status, scale.reading.source, scale.fromSensor], ['alert', 'Prefectura', false]);
+  }
+  assert.deepEqual([villa(noon, {}).status, villa(noon, {}).fromSensor, villa(noon, {}).scaleReading.height], ['evacuation', true, 4.35]);
+  assert.equal(villa('2026-12-28T15:00:00.000Z').change24h, null);
+});
+
 test('Prefectura gives the levels; where INA gives a worse status, that one is shown', () => {
   const victoria = joined(32, { height: 5.18, at: midnight, levels: [4.6, 5.9] }, { height: 5.18, at: noon, levels: [4.6, 4.9] });
   assert.deepEqual([victoria.status, victoria.levelsFrom, victoria.evacuationLevel, victoria.differs], ['evacuation', 'Prefectura', 4.9, true]);

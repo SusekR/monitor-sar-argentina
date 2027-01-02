@@ -3,6 +3,7 @@
 People in Zárate objected that the Monitor was not valid: it measured the town against INA's levels (2.00 / 2.20) and not against Prefectura's (2.20 / 2.45), which are the ones the municipality told them. A check against Prefectura's table of 25 December 2026, 19:44, found eight more Stations with another status than Prefectura's. Mostly INA's daily Reading was behind the height Prefectura already had, which the job had read and the page did not use. At Victoria INA's Evacuation level is a metre higher. This replaces ADR 0004.
 
 - The height is the newest of INA's and Prefectura's, always with its hour and who publishes it.
+- Since 2 January 2027 the sensors beside eleven scales count too, as Zárate's always did, while the job finds them within 0.15 m of the scale. That day Villa Constitución showed Prefectura's 4.45 m of 02:00, on alert, with its sensor at 4.56 m at 07:00, over the Evacuation level of 4.50. So a Station close to a level can change status when the newest height passes from the scale to the sensor or back. The change in a week is still worked out on the scale alone.
 - The levels are Prefectura's, or INA's where Prefectura publishes none.
 - Where INA's levels put the same height in a worse status, the worse one is shown, with INA's levels, and the map marks every Station where the two give different statuses (≠). An older height never counts for this: it is not a difference between sources but between hours.
 - Zárate is the exception: its status, bar, chart and distance always use Prefectura's levels, with INA's told beside them.

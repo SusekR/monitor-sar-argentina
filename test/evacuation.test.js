@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evacuationBar, toEvacuation, peakChange } from '../site/lib/evacuation.js';
+import { evacuationBar, toEvacuation } from '../site/lib/evacuation.js';
 
 const now = Date.parse('2026-12-23T15:00:00Z');
 const HOUR = 60 * 60 * 1000;
@@ -39,11 +39,4 @@ test('what is left to the Evacuation level is written in words', () => {
   assert.equal(toEvacuation(zarate(2.2), now), 'En el nivel de evacuación');
   assert.equal(toEvacuation(zarate(2.5), now), '0,30 m sobre el nivel de evacuación');
   assert.equal(toEvacuation({ reading: null, evacuationLevel: 2.2 }, now), null);
-});
-
-test('the change is told of the 24-hour peak, not of the latest height', () => {
-  assert.equal(peakChange({ height: 1.1, change: -0.12 }), '▼ La máxima de 24 h bajó 0,12 m');
-  assert.equal(peakChange({ height: 1.38, change: 0.5 }), '▲ La máxima de 24 h subió 0,50 m');
-  assert.equal(peakChange({ height: 1.1, change: 0 }), 'La máxima de 24 h no cambió');
-  assert.equal(peakChange(null), null);
 });

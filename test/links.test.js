@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { LINKS, heightSource, levelsSource, origin } from '../site/lib/links.js';
-import { ZARATE, INA_SOURCES } from '../site/lib/focus.js';
+import { ZARATE, INA_SOURCES, SENSORS } from '../site/lib/focus.js';
 import { joinSources } from '../site/lib/prefectura.js';
 import { MODELS, rainUrl } from '../job/rain.js';
 import { renderSources } from '../site/sources.js';
@@ -20,6 +20,8 @@ test('the arrow leads to whoever published the height shown', () => {
   const ina = heightSource(station(19, later, earlier));
   assert.equal(ina.publisher, 'el INA');
   assert.match(ina.href, /siteCode=19&varId=2&/);
+  const sensor = heightSource(station(19, earlier, later, { sensor: { height: 1.2, observedAt: '2026-12-30T16:00:00.000Z' } }));
+  assert.match(sensor.href, new RegExp(`seriesId=${SENSORS[19]}&`));
 });
 
 test('in Zárate it leads to the sensor, or to its scale when the sensor did not answer', () => {

@@ -188,15 +188,16 @@ test('the chart adds the model and its range, and reads each at its hour', () =>
   assert.equal(peakAhead(null, now), null);
 });
 
-test('the change in a week goes from the height shown to the same scale seven days before', () => {
+test('the change in a week goes from the newest height of the scale to the same scale seven days before', () => {
   const history = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-18'].map((day, i) => [at(`${day}T03:00:00Z`) / 1000, 6 + i / 10]);
-  const reading = { height: 6.87, observedAt: '2026-12-21T09:00:00.000Z', source: 'Prefectura' };
-  assert.equal(weekChange({ reading, history }, now), 0.77);
-  assert.equal(weekChange({ reading, history: history.slice(2) }, now), null);
-  assert.equal(weekChange({ reading, history, otherScale: true }, now), null);
-  assert.equal(weekChange({ reading, history }, now + 3 * DAY), null);
-  assert.equal(weekChange({ reading: null, history }, now), null);
-  assert.equal(weekChange({ reading }, now), null);
+  const scaleReading = { height: 6.87, observedAt: '2026-12-21T09:00:00.000Z', source: 'Prefectura' };
+  assert.equal(weekChange({ scaleReading, history }, now), 0.77);
+  assert.equal(weekChange({ scaleReading, reading: { height: 6.7, observedAt: '2026-12-21T12:00:00.000Z', source: 'INA' }, fromSensor: true, history }, now), 0.77);
+  assert.equal(weekChange({ scaleReading, history: history.slice(2) }, now), null);
+  assert.equal(weekChange({ scaleReading, history, otherScale: true }, now), null);
+  assert.equal(weekChange({ scaleReading, history }, now + 3 * DAY), null);
+  assert.equal(weekChange({ scaleReading: null, history }, now), null);
+  assert.equal(weekChange({ scaleReading }, now), null);
 });
 
 test('the towns upstream are told in one sentence, without those that have no earlier height', () => {
@@ -210,10 +211,14 @@ test('the towns upstream are told in one sentence, without those that have no ea
   assert.deepEqual([plainLength(-0.2), plainLength(1.2)], ['20 cm', '1,20 m']);
 });
 
-test('what INA expects further ahead is shown until its day and not after', () => {
+test('what INA expects further ahead stays until it is changed, or until a day given for it', () => {
   const outlook = { text: 'x', until: '2027-01-18T00:00:00-03:00' };
   assert.equal(outlookAt(at('2027-01-18T02:59:59Z'), outlook), outlook);
   assert.equal(outlookAt(at('2027-01-18T03:00:00Z'), outlook), null);
   assert.equal(outlookAt(now, null), null);
-  if (OUTLOOK) assert.ok(Number.isFinite(Date.parse(OUTLOOK.until)) && OUTLOOK.href.startsWith('https://alerta.ina.gob.ar/'));
+  assert.ok(outlookAt(at('2027-01-20T12:00:00Z'), { text: 'x', until: null }));
+  if (OUTLOOK) {
+    assert.ok(OUTLOOK.until === null || Number.isFinite(Date.parse(OUTLOOK.until)));
+    assert.ok(OUTLOOK.href.startsWith('https://alerta.ina.gob.ar/'));
+  }
 });

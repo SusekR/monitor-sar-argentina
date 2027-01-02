@@ -14,10 +14,11 @@ export function changeDirection(change) {
   return change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
 }
 
-// How much a Station moved in a week: the height shown against the one nearest to seven days
+// How much a Station moved in a week: the scale's newest height (never a sensor's, which can
+// stand some centimetres apart from it) against the one nearest to seven days
 // before it, out of the daily heights INA republishes from the same scale. Null when that is more
 // than half a day off, when the height shown is two days old, or when the two do not share a zero.
-export function weekChange({ reading, history, otherScale }, now) {
+export function weekChange({ scaleReading: reading, history, otherScale }, now) {
   if (!reading || otherScale) return null;
   const at = Date.parse(reading.observedAt) / 1000;
   if (now / 1000 - at > 48 * HOUR) return null;

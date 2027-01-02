@@ -86,7 +86,7 @@ function levelsItem(snapshot) {
     list.length ? `De Prefectura; los de INA son otros en ${list.length} de ${comparison.compared} estaciones` : 'De Prefectura; los de INA coinciden',
     `
     <p><b>Esta página usa los niveles de Prefectura</b>, y los de INA donde Prefectura no publica. Si con los de INA el estado es más grave, se muestra ese y se marca en el mapa con ≠. En Zárate el estado sale siempre de los niveles de Prefectura.</p>
-    <p>La altura es la más nueva de las dos fuentes.</p>
+    <p>La altura es la más nueva que haya: de Prefectura, de INA o de un sensor automático.</p>
     ${
       list.length
         ? table(
@@ -143,7 +143,7 @@ function forecastItem({ forecast, fit }, zarate) {
         : ''
     }
     ${gap === null ? '' : `<p><b>Modelo y medición, a la misma hora:</b> el modelo da ${formatMetres(forecast.expectedNow)} y el sensor midió ${formatMetres(zarate.reading.height)}. Diferencia: ${formatMetres(Math.abs(gap))}.</p>`}
-    <p><b>Límite:</b> INA lo presenta como experimental y en desarrollo. La tabla muestra la máxima de cada día y el rango posible para esa hora, que INA llama banda de error. Va entre los valores que INA llama 01 y 99, y mide lo mismo en todas las horas: no se agranda para los días más lejanos. En el gráfico, la curva del modelo para los días ya pasados está ajustada por INA a lo medido.</p>
+    <p><b>Límite:</b> INA lo presenta como experimental y en desarrollo. La tabla muestra la máxima de lo que queda de hoy y la de cada día siguiente, y el rango posible para esa hora, que INA llama banda de error. Va entre los valores que INA llama 01 y 99, y mide lo mismo en todas las horas: no se agranda para los días más lejanos. En el gráfico, la curva del modelo para los días ya pasados está ajustada por INA a lo medido.</p>
     ${verify([LINKS.forecast(model, series), 'valores del pronóstico en INA'], [LINKS.inaDelta, 'gráfico de INA para Zárate'])}`,
   );
 }
@@ -192,13 +192,13 @@ function othersItem({ stations: all, comparison, collectedAt }) {
     ${
       sensors.length
         ? `<p><b>Sensores automáticos:</b> en ${sensors.length} estaciones mostramos además un sensor de la Red Hidrológica Nacional, publicado por INA.
-           Tiene horas más nuevas. No cambia el color de la estación. Un sensor se muestra solo si, en los últimos días y a la misma hora,
+           Cuando su altura es la más nueva, es la que se muestra y la que da el estado, con los mismos niveles. Un sensor se muestra solo si, en los últimos días y a la misma hora,
            no se apartó más de 0,15 m de la escala; ese límite lo eligió esta página.</p>
            ${table(
              ['Estación', 'Escala', 'Sensor', 'Mayor diferencia'],
              sensors.map((station) => [
                station.name,
-               heightCell(joinSources(station, comparison).reading),
+               heightCell(joinSources(station, comparison).scaleReading),
                link(LINKS.sensor(SENSORS[station.id]), heightCell(station.sensor)),
                formatMetres(station.sensor.gap),
              ]),
