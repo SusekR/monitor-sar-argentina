@@ -17,6 +17,7 @@ import { renderSources } from './sources.js';
 import { LINKS, heightSource, levelsSource, origin } from './lib/links.js';
 import { evacuationBar, toEvacuation, peakChange } from './lib/evacuation.js';
 import { snapshotNotice } from './lib/notice.js';
+import { outlookAt } from './lib/outlook.js';
 import { fetchSnapshot, savedSnapshot, isNewer } from './lib/load.js';
 
 const RERENDER_EVERY_MS = 60 * 1000;
@@ -434,6 +435,12 @@ function renderComing(now) {
   $('answer').innerHTML = `
     ${directions.size === 1 ? wayMark([...directions][0]) : ''}
     <p><strong>${weekSentence(changes)}</strong> Cuánto puede cambiar en Zárate lo dice el <a class="link link-primary" href="#next">pronóstico</a>.</p>`;
+  const outlook = outlookAt(now);
+  $('outlook').hidden = !outlook;
+  if (outlook) {
+    const [, source, last] = /^(.*\s)(\S+)$/.exec(outlook.source);
+    $('outlook').innerHTML = `<strong>${outlook.text}</strong> <small>${source}${origin({ publisher: 'el INA', href: outlook.href }, 'el informe diario', last)}</small>`;
+  }
   $('river').innerHTML = upstream.map(([station, change]) => renderStop(station, change)).join('') + (zarate ? renderArrival(zarate) : '');
 
   const peak = stationById(DOWNSTREAM_ID)?.peak24h;

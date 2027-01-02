@@ -44,14 +44,19 @@ const MATCHED = { 58: '520', 59: '530', 63: '532', 64: '533' }; // Bermejo, Isla
 
 export const prefecturaId = ({ id, id_externo }) => MATCHED[id] ?? String(id_externo);
 
-// Ports in Prefectura's table that INA's list of its scales lacks (seen on 2 January 2027, both
-// over their Evacuation level). Their heights and levels come only from Prefectura. The id and
-// the position are those INA gives the station of the Red Hidrológica Nacional at the same town
-// and river: 1758 "San Javier (Santa Fe)", not to be taken for 65, San Javier on the Uruguay,
-// and 6511 "Paraguay - Las Palmas", whose sensor was 0.07 m from Prefectura's height at the same hour.
+// Ports in Prefectura's table that INA's list of its scales lacks (seen on 2 January 2027, two
+// over their Evacuation level and two on alert). Their heights and levels come only from Prefectura.
+// The first two take the id and the position INA gives the station of the Red Hidrológica Nacional
+// at the same town and river: 1758 "San Javier (Santa Fe)", not to be taken for 65, San Javier on
+// the Uruguay, and 6511 "Paraguay - Las Palmas", whose sensor was 0.07 m from Prefectura's height
+// at the same hour. INA has no station at the other two: their position is OpenStreetMap's, the town
+// of Puerto Yeruá (relation 13131705) and Prefectura's own post "La calera", in El Palmar (way
+// 633757211), and their id is Prefectura's with a minus, which no Station of INA's can have.
 export const PREFECTURA_ONLY = [
   { id: 1758, scale: '195', name: 'San Javier (Santa Fe)', river: 'SANJAVIER', province: 'SANTAFE', position: { lat: -30.5803888888889, lon: -59.9234444444444 } },
   { id: 6511, scale: '525', name: 'Las Palmas', river: 'PARAGUAY', province: 'CHACO', position: { lat: -27.1180555555556, lon: -58.6427777777778 } },
+  { id: -702, scale: '702', name: 'Yeruá', river: 'URUGUAY', province: 'ENTRERIOS', position: { lat: -31.533997, lon: -58.0143686 } },
+  { id: -705, scale: '705', name: 'La Calera', river: 'URUGUAY', province: 'ENTRERIOS', position: { lat: -31.8906663, lon: -58.2046534 } },
 ];
 
 // Adds those ports to INA's Stations, unless INA has come to list them itself.
