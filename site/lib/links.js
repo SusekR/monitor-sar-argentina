@@ -1,6 +1,6 @@
 // Where anyone can check each figure, straight at its source.
 
-import { INA_SOURCES } from './focus.js';
+import { INA_SOURCES, SENSORS } from './focus.js';
 
 const INA_PORTAL = 'https://alerta.ina.gob.ar/pub/gui';
 
@@ -28,7 +28,7 @@ export const LINKS = {
 export function heightSource({ id, reading, fromSensor, peak24h }) {
   if (reading.source === 'Prefectura') return { publisher: 'Prefectura', href: LINKS.prefectura };
   const days = peak24h ? 2 : 9;
-  const sensor = fromSensor && INA_SOURCES[id]?.sensor;
+  const sensor = fromSensor && (INA_SOURCES[id]?.sensor ?? SENSORS[id]);
   return { publisher: 'el INA', href: sensor ? LINKS.sensor(sensor, days) : LINKS.station(id, days) };
 }
 

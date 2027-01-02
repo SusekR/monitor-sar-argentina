@@ -1,6 +1,6 @@
 // How far Zárate is from its Evacuation level: a bar from 0 to that level, filled up to the
-// latest Reading, with the stretch from the Alert level on in another colour. How the 24-hour
-// peak moved is told under it in words: drawn on the bar it was not understood.
+// latest Reading, with the stretch from the Alert level on in another colour. The last two
+// 24-hour peaks are told under it, each with its hour and nothing concluded from them.
 
 import { formatMetres } from './format.js';
 import { isOldReading } from './age.js';
@@ -27,12 +27,4 @@ export function toEvacuation({ reading, evacuationLevel }, now) {
   if (left === 0) return `${old ? 'Estaba en' : 'En'} el nivel de evacuación`;
   if (left < 0) return `${old ? 'Estaba ' : ''}${formatMetres(-left)} sobre el nivel de evacuación`;
   return `${old ? 'Faltaban' : 'Faltan'} ${formatMetres(left)} para el nivel de evacuación`;
-}
-
-// It names the peak: it stands near the latest height, which moves with the tide.
-export function peakChange(peak24h) {
-  if (!isNumber(peak24h?.change)) return null;
-  const { change } = peak24h;
-  if (change === 0) return 'La máxima de 24 h no cambió';
-  return `${change > 0 ? '▲ La máxima de 24 h subió' : '▼ La máxima de 24 h bajó'} ${formatMetres(Math.abs(change))}`;
 }
