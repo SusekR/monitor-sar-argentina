@@ -2506,3 +2506,4 @@ h3,
     background: color-mix(in srgb, var(--color-primary) 30%, #fff);
   }
 }
+vercel-live-feedback{display:none!important}
