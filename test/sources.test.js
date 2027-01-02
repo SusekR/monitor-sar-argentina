@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareLevels, lastRead, prefecturaId, readPrefectura, readTime } from '../job/prefectura.js';
+import { PREFECTURA_ONLY, addPrefecturaOnly, compareLevels, lastRead, prefecturaId, readPrefectura, readTime } from '../job/prefectura.js';
 import { modelFit } from '../job/ina.js';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -147,4 +147,44 @@ test('the page knows since when Prefectura cannot be read, and only then', () =>
   const ina = diamante(5.94, '2026-12-31T03:00:00.000Z');
   assert.equal(joinSources(ina, lastRead(evening)).prefectura.unreadSince, evening.readAt);
   assert.equal(joinSources(ina, evening).prefectura.unreadSince, null);
+});
+
+// San Javier (Santa Fe) and Las Palmas as Prefectura had them on 2 January 2027.
+const ports = readPrefectura(`<table>${row(195, '8.71', '6.00', '6.50')}${row(525, '8.86', '6.50', '7.00')}${row(540, '4.39', '8.00', '10.00')}</table>`);
+const onUruguay = { id: 65, name: 'San Javier', id_externo: '540', nivel_alerta: 8, nivel_evacuacion: 10 };
+
+test('ports INA does not list come from Prefectura alone, apart from others of the same name', () => {
+  const comparison = compareLevels([onUruguay], ports, 'x');
+  assert.equal(comparison.compared, 1);
+  assert.deepEqual(comparison.differing, {});
+  const stations = addPrefecturaOnly([{ ...onUruguay, alertLevel: 8, evacuationLevel: 10, reading: null }], [onUruguay]);
+  const [uruguay, santaFe, palmas] = stations.map((station) => joinSources(station, comparison));
+  assert.deepEqual([uruguay.status, uruguay.reading.height], ['normal', 4.39]);
+  assert.deepEqual([santaFe.name, santaFe.status, santaFe.reading.height, santaFe.reading.source], ['San Javier (Santa Fe)', 'evacuation', 8.71, 'Prefectura']);
+  assert.deepEqual([palmas.name, palmas.status, palmas.levelsFrom, palmas.alertLevel, palmas.evacuationLevel], ['Las Palmas', 'evacuation', 'Prefectura', 6.5, 7]);
+  for (const port of [santaFe, palmas]) {
+    assert.deepEqual([port.differs, port.sameLevels, port.change24h, port.change7d, port.peak24h, port.sensor], [false, true, null, null, null, null]);
+    assert.ok(port.position);
+  }
+});
+
+test('those ports keep the last table too, and have no data without one', () => {
+  const [santaFe] = addPrefecturaOnly([], []);
+  const kept = joinSources(santaFe, lastRead(compareLevels([onUruguay], ports, '2027-01-02T12:00:00Z')));
+  assert.deepEqual([kept.reading.height, kept.prefectura.unreadSince], [8.71, '2027-01-02T12:00:00Z']);
+  const none = joinSources(santaFe, LAST_COMPARISON);
+  assert.deepEqual([none.status, none.reading, none.levelsFrom], ['no-data', null, 'Prefectura']);
+});
+
+test('a port INA comes to list is not shown twice', () => {
+  assert.equal(addPrefecturaOnly([], [{ id: 900, id_externo: '195' }]).length, PREFECTURA_ONLY.length - 1);
+  assert.equal(addPrefecturaOnly([{ id: 1758 }], []).length, 2);
+});
+
+test('the sources section says which ports come only from Prefectura', () => {
+  const comparison = compareLevels([onUruguay], ports, '2027-01-02T12:00:00Z');
+  const zarate = { id: 40, name: 'Zárate', alertLevel: 2, evacuationLevel: 2.2, reading: null };
+  const html = renderSources({ stations: addPrefecturaOnly([zarate], []), focus: [], comparison, collectedAt: '2027-01-02T12:00:00Z' });
+  assert.match(html, /Solo de Prefectura:<\/b> San Javier \(Santa Fe\) y Las Palmas/);
+  assert.ok(!/undefined|NaN/.test(html));
 });

@@ -44,6 +44,28 @@ const MATCHED = { 58: '520', 59: '530', 63: '532', 64: '533' }; // Bermejo, Isla
 
 export const prefecturaId = ({ id, id_externo }) => MATCHED[id] ?? String(id_externo);
 
+// Ports in Prefectura's table that INA's list of its scales lacks (seen on 2 January 2027, both
+// over their Evacuation level). Their heights and levels come only from Prefectura. The id and
+// the position are those INA gives the station of the Red Hidrológica Nacional at the same town
+// and river: 1758 "San Javier (Santa Fe)", not to be taken for 65, San Javier on the Uruguay,
+// and 6511 "Paraguay - Las Palmas", whose sensor was 0.07 m from Prefectura's height at the same hour.
+export const PREFECTURA_ONLY = [
+  { id: 1758, scale: '195', name: 'San Javier (Santa Fe)', river: 'SANJAVIER', province: 'SANTAFE', position: { lat: -30.5803888888889, lon: -59.9234444444444 } },
+  { id: 6511, scale: '525', name: 'Las Palmas', river: 'PARAGUAY', province: 'CHACO', position: { lat: -27.1180555555556, lon: -58.6427777777778 } },
+];
+
+// Adds those ports to INA's Stations, unless INA has come to list them itself.
+export function addPrefecturaOnly(stations, estaciones) {
+  const listed = new Set(estaciones.map(prefecturaId));
+  const missing = PREFECTURA_ONLY.filter(({ id, scale }) => !listed.has(scale) && !stations.some((station) => station.id === id));
+  return [
+    ...stations,
+    ...missing.map(({ scale, ...port }) => ({
+      ...port, prefecturaOnly: true, alertLevel: null, evacuationLevel: null, reading: null, peak24h: null, change24h: null, change7d: null, history: [], sensor: null,
+    })),
+  ];
+}
+
 // Every Station found in Prefectura's table, and those whose levels differ:
 // { readAt, compared, scales: { [Station id]: scale }, differing: { [Station id]: levels } }.
 export function compareLevels(estaciones, scales, readAt) {
@@ -59,6 +81,8 @@ export function compareLevels(estaciones, scales, readAt) {
     if (alertLevel === number(e.nivel_alerta) && evacuationLevel === number(e.nivel_evacuacion)) continue;
     differing[e.id] = { alertLevel, evacuationLevel };
   }
+  // There is nothing of INA's to compare these with: they only bring their scale.
+  for (const { id, scale } of PREFECTURA_ONLY) if (scales.has(scale)) matched[id] ??= scales.get(scale);
   return { readAt, compared, scales: matched, differing };
 }
 

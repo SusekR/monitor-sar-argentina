@@ -21,7 +21,7 @@ import {
   withSensor,
 } from './ina.js';
 import { buildRain, rainUrl } from './rain.js';
-import { PREFECTURA_URL, compareLevels, lastRead, prefecturaId, readPrefectura } from './prefectura.js';
+import { PREFECTURA_URL, addPrefecturaOnly, compareLevels, lastRead, prefecturaId, readPrefectura } from './prefectura.js';
 import { LAST_COMPARISON } from './last-comparison.js';
 import { FOCUS_IDS, INA_SOURCES, SENSORS } from '../site/lib/focus.js';
 
@@ -88,7 +88,7 @@ export async function collectIna(now) {
     stations[i] = { ...station, history: [] };
     focus.push(town);
   }
-  return { stations, focus, comparison };
+  return { stations: addPrefecturaOnly(stations, estaciones), focus, comparison };
 }
 
 // Without Prefectura the page keeps the last table it could read, with its hours. It is in the

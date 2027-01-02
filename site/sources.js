@@ -99,7 +99,7 @@ function levelsItem(snapshot) {
     }
     ${otherScale.map(({ name, ina, prefectura }) => `<p>En ${name} no se usa la altura de INA (${formatMetres(ina.reading.height)}, ${formatArgentineTime(ina.reading.observedAt)}): no corresponde a la escala de Prefectura, que da ${formatMetres(prefectura.reading.height)}.</p>`).join('')}
     <p>Datos de Prefectura leídos el ${formatArgentineTime(comparison.readAt)}.${comparison.kept ? ' En esta actualización su sitio no respondió: son los últimos que pudimos leer.' : ''}
-    Las otras ${snapshot.stations.length - comparison.compared} estaciones no se encontraron en la tabla de Prefectura.</p>
+    Las otras ${snapshot.stations.filter((station) => !station.prefecturaOnly).length - comparison.compared} estaciones no se encontraron en la tabla de Prefectura.</p>
     ${verify([LINKS.prefectura, 'tabla de Prefectura'], [LINKS.inaMap, 'mapa de INA'])}`,
   );
 }
@@ -177,15 +177,18 @@ const causesItem = () =>
     ${verify([LINKS.study2017, 'estudio de 2017'], [LINKS.study2015, 'estudio de 2015'])}`,
   );
 
-function othersItem({ stations, comparison, collectedAt }) {
+function othersItem({ stations: all, comparison, collectedAt }) {
+  const stations = all.filter((station) => !station.prefecturaOnly);
+  const only = all.filter((station) => station.prefecturaOnly).map((station) => station.name);
   const read = stations.filter((station) => station.reading).length;
   const sensors = stations.filter((station) => station.sensor);
   return item(
     'Las demás estaciones',
     'En su mayoría, escalas de Prefectura publicadas por INA',
     `
-    <p>En esta actualización, ${read} de ${stations.length} estaciones tienen una lectura de los últimos 9 días. La mayoría informa a INA una vez por día,
+    <p>En esta actualización, ${read} de las ${stations.length} estaciones que publica INA tienen una lectura de los últimos 9 días. La mayoría informa a INA una vez por día,
     a las 00 h; Prefectura suele tener una lectura más nueva, y entonces se muestra esa. Cada estación dice cuándo se midió y quién lo publica.</p>
+    ${only.length ? `<p><b>Solo de Prefectura:</b> ${only.join(' y ')}. INA no las tiene entre estas escalas, así que su altura y sus niveles salen de la tabla de Prefectura y no tienen variación. Su lugar en el mapa es el que INA publica para la estación de la Red Hidrológica Nacional de esa localidad.</p>` : ''}
     ${
       sensors.length
         ? `<p><b>Sensores automáticos:</b> en ${sensors.length} estaciones mostramos además un sensor de la Red Hidrológica Nacional, publicado por INA.
