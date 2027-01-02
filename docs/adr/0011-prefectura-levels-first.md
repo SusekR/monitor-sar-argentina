@@ -13,4 +13,4 @@ People in Zárate objected that the Monitor was not valid: it measured the town 
 - It is worked out in the page (`site/lib/prefectura.js`, `joinSources`); the Snapshot keeps both sources as they came.
 - At Federación INA gives the reservoir's height (32.56 m) with the levels of the town's scale (3.90 / 4.20). A height of INA's more than 20 m away from Prefectura's is left out, and "De dónde salen los datos" says so.
 - INA's daily changes end at INA's own Reading, so where the height is Prefectura's the page says until when they run.
-- If Prefectura cannot be read, its last known levels still hold and INA's heights are used.
+- If Prefectura cannot be read, its last known levels still hold, and its last known height counts like any other: with its hour, and only until INA has a newer one. The page says since when it cannot read Prefectura, which is not the same as a source that has published nothing new: INA loads most scales once a day and may skip a holiday, as on 1 January 2027, so its last height is not labelled as old.

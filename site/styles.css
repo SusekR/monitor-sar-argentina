@@ -1878,10 +1878,6 @@ h3 {
   white-space: nowrap;
 }
 
-.badge.old {
-  padding-inline: 0.5rem;
-}
-
 /* Status colours, always paired with an icon and a word. */
 
 .status-evacuation {

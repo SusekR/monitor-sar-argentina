@@ -21,6 +21,7 @@ const worse = (a, b) => STATUSES.indexOf(a) < STATUSES.indexOf(b);
 // `levelsFrom`, `prefectura` (null where it has no scale) and `ina`, each with its own levels
 // and reading and the status its levels give the height shown; `sameLevels`; `differs`, when
 // those two statuses are not the same; and `otherScale`, when INA's height had to be left out.
+// `prefectura.unreadSince` is when its table was last read, if it could not be read this time.
 export function joinSources(station, comparison) {
   const scale = comparison?.scales?.[station.id] ?? comparison?.differing?.[station.id];
   const { alertLevel: inaAlert = null, evacuationLevel: inaEvacuation = null } = station;
@@ -39,6 +40,7 @@ export function joinSources(station, comparison) {
     alertLevel,
     evacuationLevel,
     reading: height !== null && observedAt ? { height, observedAt, source: 'Prefectura' } : null,
+    unreadSince: comparison.kept ? comparison.readAt : null,
   };
   const otherScale = Boolean(ina.reading && prefectura.reading && Math.abs(ina.reading.height - height) > OTHER_SCALE);
   const usable = otherScale ? null : ina.reading;

@@ -77,7 +77,7 @@ The time elapsed since a source observed what is shown, not since the Monitor co
 _Avoid_: Last updated, freshness
 
 **Old**:
-A Reading more than 36 hours past its observation, or a Snapshot more than 3 hours past its collection. Old data stays visible and is marked.
+A Reading more than 36 hours past its observation, or a Snapshot more than 3 hours past its collection. Old data stays visible, always with its day and hour. An old Reading that is still the last one its source published is not labelled as old: only the source's silence, or ours, is told (ADR 0011).
 _Avoid_: Stale, expired, outdated
 
 **Rain forecast**:

@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareLevels, prefecturaId, readPrefectura, readTime } from '../job/prefectura.js';
+import { compareLevels, lastRead, prefecturaId, readPrefectura, readTime } from '../job/prefectura.js';
 import { modelFit } from '../job/ina.js';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { LAST_COMPARISON } from '../job/last-comparison.js';
+import { savedComparison } from '../job/collect.js';
 import { joinSources } from '../site/lib/prefectura.js';
 import { differences, renderSources } from '../site/sources.js';
 
@@ -106,4 +110,41 @@ test('the sources section stands without the optional parts, and with the kept c
   const html = renderSources({ stations: [zarate], focus: [], comparison: LAST_COMPARISON, collectedAt: comparison.readAt });
   assert.ok(html.includes('No se pudo leer'));
   assert.ok(!/undefined|NaN/.test(html));
+});
+
+// Prefectura's table as read on the evening of 1 January 2027, and INA's daily Reading behind it.
+const evening = { readAt: '2027-01-01T23:36:12.000Z', compared: 1, differing: {}, scales: {
+  31: { alertLevel: 5.3, evacuationLevel: 5.5, height: 6.03, observedAt: '2027-01-01T21:00:00.000Z' },
+} };
+const diamante = (height, observedAt) => ({ id: 31, name: 'Diamante', alertLevel: 5.3, evacuationLevel: 5.5, reading: { height, observedAt } });
+
+test('without Prefectura, the newest saved table is kept as it was read', () => {
+  assert.deepEqual(lastRead(LAST_COMPARISON, evening), { ...evening, kept: true });
+  assert.deepEqual(lastRead(evening, LAST_COMPARISON), { ...evening, kept: true });
+  assert.equal(lastRead(LAST_COMPARISON, undefined, { readAt: '2027-01-02T00:00:00Z', scales: {} }).readAt, LAST_COMPARISON.readAt);
+  assert.equal(lastRead(undefined, null), null);
+});
+
+test('the saved table comes from the Snapshot online, or from an earlier run when it is newer', async (t) => {
+  const online = (comparison) => `data:application/json,${encodeURIComponent(JSON.stringify({ comparison }))}`;
+  const dir = await mkdtemp(join(tmpdir(), 'snapshot-'));
+  t.after(() => rm(dir, { recursive: true }));
+  const recovered = join(dir, 'snapshot.json');
+  await writeFile(recovered, JSON.stringify({ comparison: evening }));
+  assert.deepEqual(await savedComparison({ published: online(evening), recovered: undefined }), { ...evening, kept: true });
+  assert.deepEqual(await savedComparison({ published: online(LAST_COMPARISON), recovered }), { ...evening, kept: true });
+});
+
+test('a saved height of Prefectura keeps its hour, and gives way to a newer one of INA', () => {
+  const kept = lastRead(evening);
+  const behind = joinSources(diamante(5.94, '2026-12-31T03:00:00.000Z'), kept);
+  assert.deepEqual(behind.reading, { height: 6.03, observedAt: '2027-01-01T21:00:00.000Z', source: 'Prefectura' });
+  const ahead = joinSources(diamante(6.1, '2027-01-02T03:00:00.000Z'), kept);
+  assert.deepEqual(ahead.reading, { height: 6.1, observedAt: '2027-01-02T03:00:00.000Z', source: 'INA' });
+});
+
+test('the page knows since when Prefectura cannot be read, and only then', () => {
+  const ina = diamante(5.94, '2026-12-31T03:00:00.000Z');
+  assert.equal(joinSources(ina, lastRead(evening)).prefectura.unreadSince, evening.readAt);
+  assert.equal(joinSources(ina, evening).prefectura.unreadSince, null);
 });

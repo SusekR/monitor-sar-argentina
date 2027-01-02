@@ -1,5 +1,5 @@
-// What Prefectura's table said the last time it could be read by hand, used when the job
-// cannot reach it (ADR 0010). Heights too old are left out by the page, levels are kept.
+// What Prefectura's table said on 21 December 2026, read by hand: the last resort, when the job
+// cannot reach it and no later table was saved (`savedComparison`, ADR 0010). Heights too old are left out by the page, levels are kept.
 // Station id → Prefectura's levels, height and hour.
 
 const scales = {
