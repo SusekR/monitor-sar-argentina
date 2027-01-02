@@ -142,8 +142,9 @@ export function addChanges(stations, { series, observaciones }) {
 }
 
 // Each Station's heights of the last days, for its chart in the list, as [seconds, height]:
-// one an hour at most, since some report every few minutes. The latest is always kept.
-const KEEP = 7.5 * DAY;
+// one an hour at most, since some report every few minutes. The latest is always kept. The chart
+// draws seven days; the page needs the two before them to tell how much a day-old height moved in a week.
+const KEEP = 9 * DAY;
 
 export function addHistory(stations, { series, observaciones }, now) {
   const byStation = observationsByStation(series, observaciones);

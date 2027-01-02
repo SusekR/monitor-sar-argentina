@@ -9,7 +9,7 @@ import { matchesSearch, matchesOnly, sourcesDiffer } from './lib/filter.js';
 import { groupStations } from './lib/groups.js';
 import { ZARATE, UPSTREAM_IDS, DOWNSTREAM_ID, INA_SOURCES } from './lib/focus.js';
 import { joinSources } from './lib/prefectura.js';
-import { changeText, changeDirection, forecastDays, peakAhead } from './lib/trend.js';
+import { changeText, changeDirection, forecastDays, peakAhead, plainLength, weekChange, weekSentence } from './lib/trend.js';
 import { chart, chartHour } from './lib/chart.js';
 import { drawChart, drawWhenSeen, runRiver, fillGauges, regroup, rollHeights, rollWhenSeen } from './motion.js';
 import { createMap } from './map.js';
@@ -17,6 +17,7 @@ import { renderSources } from './sources.js';
 import { LINKS, heightSource, levelsSource, origin } from './lib/links.js';
 import { evacuationBar, toEvacuation, peakChange } from './lib/evacuation.js';
 import { snapshotNotice } from './lib/notice.js';
+import { outlookAt } from './lib/outlook.js';
 import { fetchSnapshot, savedSnapshot, isNewer } from './lib/load.js';
 
 const RERENDER_EVERY_MS = 60 * 1000;
@@ -156,7 +157,7 @@ function render(now = Date.now()) {
   $('next').hidden = false;
   rollWhenSeen($('next').children);
   fitChart(now);
-  renderComing();
+  renderComing(now);
   renderGroups(now);
 }
 
@@ -423,52 +424,63 @@ function rainTable(rain) {
 const signed = (change) =>
   !Number.isFinite(change) ? 'Sin dato' : `${change > 0 ? '+' : change < 0 ? '−' : ''}${formatMetres(Math.abs(change))}`;
 
-// The two ways the water reaches Zárate, in words and then drawn along the river.
-function renderComing() {
-  const upstream = UPSTREAM_IDS.map(stationById).filter(Boolean);
-  const downstream = stationById(DOWNSTREAM_ID);
+// What comes down the Paraná: the answer first, then town by town until Zárate. What the Río de
+// la Plata pushes up goes apart, since it is another cause and is told over a day, not a week.
+function renderComing(now) {
+  const upstream = UPSTREAM_IDS.map(stationById).filter(Boolean).map((station) => [station, weekChange(station, now)]);
   const zarate = stationById(ZARATE);
-  const compared = upstream.filter((station) => Number.isFinite(station.change7d));
-  const rising = upstream.filter((station) => station.change7d > 0).sort((a, b) => b.change7d - a.change7d);
+  const changes = upstream.map(([, change]) => change);
+  const directions = new Set(changes.map(changeDirection).filter(Boolean));
 
-  const peak = downstream?.peak24h;
-  $('causes').innerHTML = `
-    <div>
-      <h3>De Corrientes a San Pedro</h3>
-      <p>${
-        rising.length
-          ? `En 7 días subió en ${rising.length} de estas ${compared.length} ciudades. La mayor suba: ${escapeHtml(rising[0].name)}, <b>${signed(rising[0].change7d)}</b>.`
-          : compared.length ? 'En 7 días no subió en ninguna de estas ciudades.' : 'Sin datos para comparar.'
-      }</p>
-    </div>
-    <div>
-      <h3>San Fernando, cerca del Río de la Plata</h3>
-      <p>${peak ? `Máxima de 24 h: ${formatMetres(peak.height)}${atHour(peak.at, Date.now())} (INA). <b>${signed(peak.change)}</b> respecto de las 24 h anteriores.` : 'Sin datos.'}</p>
-    </div>`;
+  $('answer').innerHTML = `
+    ${directions.size === 1 ? wayMark([...directions][0]) : ''}
+    <p><strong>${weekSentence(changes)}</strong> Cuánto puede cambiar en Zárate lo dice el <a class="link link-primary" href="#next">pronóstico</a>.</p>`;
+  const outlook = outlookAt(now);
+  $('outlook').hidden = !outlook;
+  if (outlook) {
+    const [, source, last] = /^(.*\s)(\S+)$/.exec(outlook.source);
+    $('outlook').innerHTML = `<strong>${outlook.text}</strong> <small>${source}${origin({ publisher: 'el INA', href: outlook.href }, 'el informe diario', last)}</small>`;
+  }
+  $('river').innerHTML = upstream.map(([station, change]) => renderStop(station, change)).join('') + (zarate ? renderArrival(zarate) : '');
 
-  $('river').innerHTML = [
-    ...upstream.map((station) => renderStop(station, 'up', station.change7d, '7 días')),
-    zarate ? renderStop(zarate, 'here', ...dayChange(zarate)) : '',
-    downstream ? renderStop(downstream, 'down', ...dayChange(downstream)) : '',
-  ].join('');
+  const peak = stationById(DOWNSTREAM_ID)?.peak24h;
+  $('below').innerHTML = `
+    <h3>Zárate también puede subir desde abajo</h3>
+    <p>Con sudestada, el Río de la Plata empuja agua hacia Zárate. ${
+      peak ? `En San Fernando, la máxima de las últimas 24 horas fue ${peak.change ? `<b>${plainLength(peak.change)} más ${peak.change > 0 ? 'alta' : 'baja'}</b> que` : 'igual a'} la del día anterior.` : ''
+    }</p>`;
   $('coming').hidden = false;
 }
 
-// A sensor's day is told by its peak; a daily Reading by the one before it.
-const dayChange = ({ peak24h, change24h }) => (peak24h ? [peak24h.change, 'la máxima de 24 h'] : [change24h, '24 h']);
+const wayMark = (direction) => `<span class="way way-${direction}">${ARROWS[direction]}</span>`;
+const WEEK = { up: 'Subió', down: 'Bajó', flat: 'Igual' };
 
-function renderStop(station, side, change, period) {
+function renderStop(station, change) {
   const direction = changeDirection(change);
   const status = stationStatus(station);
   return `
-    <li class="stop stop-${side} status-${status}">
+    <li class="stop status-${status}">
       <span class="stop-band"></span>
-      <b class="stop-change${direction === 'up' ? ' rising' : ''}" aria-hidden="true">${direction ? ARROWS[direction] : ''}${direction === null ? 'sin dato' : change === 0 ? 'igual' : formatMetres(Math.abs(change))}</b>
-      <span class="sr-only">${changeText(change, period)}</span>
       <span class="stop-mark">${statusIcon(status)}</span>
       <span class="stop-name">
         <strong>${escapeHtml(station.name)}</strong>
         ${escapeHtml(statusLabel(station))}
+      </span>
+      <span class="stop-change">${
+        direction ? `${wayMark(direction)}<span>${WEEK[direction]}${change ? ` <b>${plainLength(change)}</b>` : ''}</span>` : '<span>Sin dato de hace una semana</span>'
+      }</span>
+    </li>`;
+}
+
+function renderArrival(station) {
+  const status = stationStatus(station);
+  return `
+    <li class="stop stop-here status-${status}">
+      <span class="stop-band"></span>
+      <span class="stop-mark">${statusIcon(status)}</span>
+      <span class="arrival">
+        <span class="stop-name"><strong>${escapeHtml(station.name)}</strong> ${escapeHtml(statusLabel(station))}</span>
+        ${station.reading ? `<span class="arrival-height">Ahora <b>${formatMetres(station.reading.height)}</b></span>` : ''}
       </span>
     </li>`;
 }

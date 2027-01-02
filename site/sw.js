@@ -33,6 +33,7 @@ const FILES = [
   'lib/load.js',
   'lib/names.js',
   'lib/notice.js',
+  'lib/outlook.js',
   'lib/places.js',
   'lib/prefectura.js',
   'lib/ranking.js',

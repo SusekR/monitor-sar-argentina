@@ -173,7 +173,7 @@ const causesItem = () =>
     `
     <p>El estudio de 2017 nombra dos causas principales de inundación en el Delta: las crecidas del Paraná y las sudestadas en el Río de la Plata.
     El de 2015 calcula con un modelo que el efecto de una sudestada llega a Zárate y sigue más allá, Paraná adentro.</p>
-    <p><b>Límite:</b> no encontramos publicado cuánto tarda una crecida en llegar a Zárate, así que la página no pone fechas de llegada.</p>
+    <p><b>Límite:</b> no encontramos publicado cuánto tarda una crecida en llegar a Zárate, así que la página no calcula fechas de llegada. Si muestra una, es del INA y dice de qué informe sale.</p>
     ${verify([LINKS.study2017, 'estudio de 2017'], [LINKS.study2015, 'estudio de 2015'])}`,
   );
 
@@ -188,7 +188,7 @@ function othersItem({ stations: all, comparison, collectedAt }) {
     `
     <p>En esta actualización, ${read} de las ${stations.length} estaciones que publica INA tienen una lectura de los últimos 9 días. La mayoría informa a INA una vez por día,
     a las 00 h; Prefectura suele tener una lectura más nueva, y entonces se muestra esa. Cada estación dice cuándo se midió y quién lo publica.</p>
-    ${only.length ? `<p><b>Solo de Prefectura:</b> ${only.join(' y ')}. INA no las tiene entre estas escalas, así que su altura y sus niveles salen de la tabla de Prefectura y no tienen variación. Su lugar en el mapa es el que INA publica para la estación de la Red Hidrológica Nacional de esa localidad.</p>` : ''}
+    ${only.length ? `<p><b>Solo de Prefectura:</b> ${[only.slice(0, -1).join(', '), only.at(-1)].filter(Boolean).join(' y ')}. INA no las tiene entre estas escalas, así que su altura y sus niveles salen de la tabla de Prefectura y no tienen variación. Su lugar en el mapa sale del INA o de OpenStreetMap.</p>` : ''}
     ${
       sensors.length
         ? `<p><b>Sensores automáticos:</b> en ${sensors.length} estaciones mostramos además un sensor de la Red Hidrológica Nacional, publicado por INA.
