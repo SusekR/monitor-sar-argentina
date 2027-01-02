@@ -11,9 +11,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      recover_run:
+        description: 'Id of an earlier Snapshot run (kept one day) to take its Prefectura table from, if newer than the one online'
+        required: false
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -37,6 +42,16 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Recover the Snapshot of an earlier run
+        if: inputs.recover_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.recover_run }}
+        run: |
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name github-pages --dir "$RUNNER_TEMP/earlier"
+          tar -xf "$RUNNER_TEMP/earlier/artifact.tar" -C "$RUNNER_TEMP/earlier"
+          echo "RECOVERED_SNAPSHOT=$RUNNER_TEMP/earlier/data/snapshot.json" >> "$GITHUB_ENV"
 
       - name: Collect the Snapshot
         run: node job/collect.js --out site/data/snapshot.json

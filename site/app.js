@@ -215,6 +215,10 @@ function renderGroups(now = Date.now()) {
   }
   for (const id of list.stations) drawStation(id, now);
 
+  const { comparison } = snapshot;
+  $('unread').hidden = !comparison?.kept;
+  $('unread').textContent = comparison?.kept ? `No se puede leer la página de Prefectura desde ${formatWhen(comparison.readAt, now)}. Sus alturas son las últimas que se leyeron, cada una con su hora.` : '';
+
   const text = searching ? `${found.length} de ${ranked.length} estaciones` : '';
   if ($('shown').textContent !== text) $('shown').textContent = text;
   $('empty').hidden = found.length > 0;
@@ -259,12 +263,13 @@ function renderFocus(town, now) {
   const { reading } = station;
   const next = peakAhead(town.forecast, now);
   const old = reading && isOldReading(reading, now);
+  const age = old ? formatDataAge(now - Date.parse(reading.observedAt)) : '';
   return `
     <article class="card town ${old ? 'town-old' : `status-${stationStatus(station)}`}">
       <header class="town-now" style="--phase:${-(now % 36000)}ms">
         <div>
           <h2 class="card-title">${escapeHtml(station.name)}</h2>
-          <span class="badge">${old ? 'Dato viejo' : statusIcon(stationStatus(station)) + (stationStatus(station) === 'evacuation' ? 'Nivel de evacuación' : escapeHtml(statusLabel(station)))}</span>
+          <span class="badge">${old ? `Medido ${age}` : statusIcon(stationStatus(station)) + (stationStatus(station) === 'evacuation' ? 'Nivel de evacuación' : escapeHtml(statusLabel(station)))}</span>
         </div>
         <strong>${reading ? formatMetres(reading.height) : '—'}</strong>
         ${reading ? `<p class="measured">Medido ${formatWhen(reading.observedAt, now)}, ${sourceLinked(station)}</p>` : ''}
@@ -301,8 +306,7 @@ function renderBar(station, now) {
     </div>
     ${
       bar.old
-        ? `<p>Dato viejo: medido ${formatDataAge(now - Date.parse(reading.observedAt))}</p>
-           <p class="bar-note">No muestra la situación actual</p>`
+        ? '<p class="bar-note">Es la última altura que hay: no muestra la situación actual</p>'
         : !Number.isFinite(peak24h?.change)
           ? ''
           : `<p>${peakChange(peak24h)}</p>
@@ -505,14 +509,18 @@ const stationFacts = (station, now, { levels = '' } = {}) => [
   station.peak24h
     ? ['Variación de la máxima de 24 h', signed(station.peak24h.change)]
     : ['Variación en 24 h', `${signed(station.change24h)}${changeUntil(station)}`],
-  ['Medido', station.reading ? `${measured(station.reading, now)}<br><small>${levels ? sourceName(station) : sourceLinked(station)}</small>` : '—'],
+  ['Medido', station.reading ? `${measured(station.reading, now)}<br><small>${levels ? sourceName(station) : sourceLinked(station)}</small>${station.reading.source === 'Prefectura' ? unread(station, now) : ''}` : '—'],
   ...(station.prefectura?.reading && station.reading.source !== 'Prefectura'
-    ? [['Última altura de Prefectura', `${formatMetres(station.prefectura.reading.height)}<br>${measured(station.prefectura.reading, now)}`]]
+    ? [['Última altura de Prefectura', `${formatMetres(station.prefectura.reading.height)}<br>${measured(station.prefectura.reading, now)}${unread(station, now)}`]]
     : []),
 ];
 
-const measured = (reading, now) =>
-  `${formatWhen(reading.observedAt, now)}<br>${formatDataAge(now - Date.parse(reading.observedAt))}${isOldReading(reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}`;
+const measured = (reading, now) => `${formatWhen(reading.observedAt, now)}<br>${formatDataAge(now - Date.parse(reading.observedAt))}`;
+
+// A height can be the last one its source published, however many days ago, or the last one the
+// page could read. Only the second is told, beside Prefectura's heights.
+const unread = ({ prefectura }, now) =>
+  prefectura?.unreadSince ? `<br><small>No se puede leer Prefectura desde ${formatWhen(prefectura.unreadSince, now)}</small>` : '';
 
 const levelFact = (level, { levelsFrom }) => (level == null ? 'No publica' : `${formatMetres(level)} <small>${levelsFrom}</small>`);
 
@@ -577,7 +585,7 @@ function renderStation(station, now) {
           ${renderLevel(station)}
           <span class="station-foot">
             <span>${levels || 'Sin niveles publicados'}</span>
-            <span>${reading ? `${formatWhen(reading.observedAt, now)}, ${sourceName(station)}${isOldReading(reading, now) ? ` ${oldBadge('Dato viejo')}` : ''}` : 'Sin lectura reciente'}</span>
+            <span>${reading ? `${formatWhen(reading.observedAt, now)}, ${sourceName(station)}` : 'Sin lectura reciente'}</span>
             ${SEE_MORE}
           </span>
           ${station.differs ? sourcesNote(station) : ''}
@@ -651,8 +659,6 @@ function drawStation(id, now = Date.now()) {
   box.onpointermove = box.onpointerdown = box.onpointerleave = null;
   return null;
 }
-
-const oldBadge = (text) => `<span class="badge badge-warning old">${text}</span>`;
 
 // The gauges fill when a person opens a group, not when the list is drawn again.
 $('groups').addEventListener('click', ({ target }) => {

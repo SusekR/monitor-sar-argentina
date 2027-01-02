@@ -61,3 +61,11 @@ export function compareLevels(estaciones, scales, readAt) {
   }
   return { readAt, compared, scales: matched, differing };
 }
+
+// The table to show when Prefectura cannot be read now: the newest of those saved before, as
+// it was read then, each height with its own hour. `kept` has the page say so.
+export function lastRead(...comparisons) {
+  const saved = comparisons.filter((c) => Date.parse(c?.readAt) && c.scales && Object.keys(c.scales).length);
+  if (!saved.length) return null;
+  return { ...saved.reduce((a, b) => (Date.parse(b.readAt) > Date.parse(a.readAt) ? b : a)), kept: true };
+}

@@ -2,7 +2,7 @@
 //
 //   node job/collect.js [--out site/data/snapshot.json]
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -21,7 +21,7 @@ import {
   withSensor,
 } from './ina.js';
 import { buildRain, rainUrl } from './rain.js';
-import { PREFECTURA_URL, compareLevels, prefecturaId, readPrefectura } from './prefectura.js';
+import { PREFECTURA_URL, compareLevels, lastRead, prefecturaId, readPrefectura } from './prefectura.js';
 import { LAST_COMPARISON } from './last-comparison.js';
 import { FOCUS_IDS, INA_SOURCES, SENSORS } from '../site/lib/focus.js';
 
@@ -30,6 +30,8 @@ const DAY = 24 * 60 * 60 * 1000;
 // Reading. A Station with nothing newer has no data.
 const READINGS_WINDOW_DAYS = 9;
 const HISTORY_DAYS = 14;
+// The Snapshot online now, where each run finds the last Prefectura table that could be read.
+const PUBLISHED_URL = 'https://susekr.github.io/monitor-sar-argentina/data/snapshot.json';
 
 export async function fetchJson(url, { timeoutMs = 60_000, attempts = 3, as = 'json' } = {}) {
   let lastError;
@@ -72,8 +74,7 @@ export async function collectIna(now) {
     // GitHub's servers cannot reach Prefectura; PREFECTURA_READER is our own reader of its table (`relay/`).
     readPrefectura(await fetchJson(process.env.PREFECTURA_READER || PREFECTURA_URL, { as: 'text', timeoutMs: 30_000, attempts: 2 })),
   );
-  // Without Prefectura the page still tells the last differences we read, with their date.
-  const comparison = scales ? compareLevels(estaciones, scales, new Date(now).toISOString()) : LAST_COMPARISON;
+  const comparison = scales ? compareLevels(estaciones, scales, new Date(now).toISOString()) : await savedComparison();
   const focus = [];
   for (const id of FOCUS_IDS) {
     const i = stations.findIndex((station) => station.id === id);
@@ -90,6 +91,16 @@ export async function collectIna(now) {
   return { stations, focus, comparison };
 }
 
+// Without Prefectura the page keeps the last table it could read, with its hours. It is in the
+// Snapshot online, which this run is about to replace: if that cannot be read either, this run
+// fails and the page stays as it is, so the table is not lost for the following ones.
+// RECOVERED_SNAPSHOT is the file of an earlier run, when someone asks the workflow for it.
+export async function savedComparison({ published = PUBLISHED_URL, recovered = process.env.RECOVERED_SNAPSHOT } = {}) {
+  const earlier = recovered ? JSON.parse(await readFile(recovered, 'utf8')) : null;
+  const comparison = lastRead(LAST_COMPARISON, earlier?.comparison, (await fetchJson(published)).comparison);
+  console.log(`Prefectura: se muestra la tabla leída el ${comparison.readAt}`);
+  return comparison;
+}
 
 // What only the Focus town gets: its hourly sensor, INA's River forecast and the
 // Rain forecast. Each part is optional: if it cannot be read, the Snapshot still
