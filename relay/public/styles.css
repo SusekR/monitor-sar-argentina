@@ -1242,6 +1242,27 @@ h3 {
   text-wrap: pretty;
 }
 
+/* What INA expects further ahead: navy, as everything that is foreseen and not measured. */
+.outlook {
+  margin-top: 1.25rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-field);
+  background: var(--color-base-200);
+  text-wrap: pretty;
+}
+
+.outlook strong {
+  display: block;
+  color: var(--forecast);
+}
+
+.outlook small {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
 /* Up is filled and down is an outline, so the way is clear before the figure is read. */
 .way {
   flex: none;
@@ -2507,3 +2528,4 @@ h3,
   }
 }
 vercel-live-feedback{display:none!important}
+.top,.notice,.summary,.overview,.all,#fuentes,footer,.more-below,.stale{display:none!important}

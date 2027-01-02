@@ -188,7 +188,7 @@ function othersItem({ stations: all, comparison, collectedAt }) {
     `
     <p>En esta actualización, ${read} de las ${stations.length} estaciones que publica INA tienen una lectura de los últimos 9 días. La mayoría informa a INA una vez por día,
     a las 00 h; Prefectura suele tener una lectura más nueva, y entonces se muestra esa. Cada estación dice cuándo se midió y quién lo publica.</p>
-    ${only.length ? `<p><b>Solo de Prefectura:</b> ${only.join(' y ')}. INA no las tiene entre estas escalas, así que su altura y sus niveles salen de la tabla de Prefectura y no tienen variación. Su lugar en el mapa es el que INA publica para la estación de la Red Hidrológica Nacional de esa localidad.</p>` : ''}
+    ${only.length ? `<p><b>Solo de Prefectura:</b> ${[only.slice(0, -1).join(', '), only.at(-1)].filter(Boolean).join(' y ')}. INA no las tiene entre estas escalas, así que su altura y sus niveles salen de la tabla de Prefectura y no tienen variación. Su lugar en el mapa sale del INA o de OpenStreetMap.</p>` : ''}
     ${
       sensors.length
         ? `<p><b>Sensores automáticos:</b> en ${sensors.length} estaciones mostramos además un sensor de la Red Hidrológica Nacional, publicado por INA.
