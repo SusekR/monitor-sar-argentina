@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addChanges, addHistory, buildForecast, changeOver, checkComplete, checkSensor, notAhead, peakOver, readSensor, withSensor } from '../job/ina.js';
 import { MODELS, buildRain } from '../job/rain.js';
-import { changeText, forecastDays, peakAhead } from '../site/lib/trend.js';
+import { changeText, forecastDays, peakAhead, plainLength, weekChange, weekSentence } from '../site/lib/trend.js';
 import { chart, chartHour } from '../site/lib/chart.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -185,4 +185,26 @@ test('the chart adds the model and its range, and reads each at its hour', () =>
   assert.deepEqual([last.measured, last.model, last.low, last.high], [null, 1.7, 1, 2.4]);
   assert.equal(peakAhead(town.forecast, now).middle, 1.3);
   assert.equal(peakAhead(null, now), null);
+});
+
+test('the change in a week goes from the height shown to the same scale seven days before', () => {
+  const history = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-18'].map((day, i) => [at(`${day}T03:00:00Z`) / 1000, 6 + i / 10]);
+  const reading = { height: 6.87, observedAt: '2026-12-21T09:00:00.000Z', source: 'Prefectura' };
+  assert.equal(weekChange({ reading, history }, now), 0.77);
+  assert.equal(weekChange({ reading, history: history.slice(2) }, now), null);
+  assert.equal(weekChange({ reading, history, otherScale: true }, now), null);
+  assert.equal(weekChange({ reading, history }, now + 3 * DAY), null);
+  assert.equal(weekChange({ reading: null, history }, now), null);
+  assert.equal(weekChange({ reading }, now), null);
+});
+
+test('the towns upstream are told in one sentence, without those that have no earlier height', () => {
+  const say = (...changes) => weekSentence(changes).replace('En la última semana, el Paraná ', '');
+  assert.equal(say(0.2, 0.1, 0.3), 'subió en las 3 ciudades de arriba.');
+  assert.equal(say(0.2, 0.1, null), 'subió en las 2 ciudades de arriba con dato.');
+  assert.equal(say(0.2, -0.1, -0.3), 'subió en 1 y bajó en 2 de las 3 ciudades de arriba.');
+  assert.equal(say(0, -0.1, -0.3), 'bajó en 2 de las 3 ciudades de arriba.');
+  assert.equal(say(0, 0, 0), 'no cambió en las 3 ciudades de arriba.');
+  assert.match(weekSentence([null, null]), /no hay datos/);
+  assert.deepEqual([plainLength(-0.2), plainLength(1.2)], ['20 cm', '1,20 m']);
 });

@@ -71,11 +71,11 @@ export function runRiver(river) {
       observer.disconnect();
       const axis = matchMedia('(min-width: 64rem)').matches ? 'scaleX' : 'scaleY';
       play(
-        [...river.querySelectorAll('.stop-band')].map((band, i, all) => ({
+        [...river.querySelectorAll('.stop-band')].map((band, i) => ({
           on: band,
           to: { transform: [`${axis}(0)`, `${axis}(1)`] },
           duration: 0.45,
-          delay: i === all.length - 1 ? 0 : i * 0.08,
+          delay: i * 0.08,
         })),
       );
     },
