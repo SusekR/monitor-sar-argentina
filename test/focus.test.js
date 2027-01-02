@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { addChanges, addHistory, buildForecast, changeOver, checkComplete, checkSensor, notAhead, peakOver, readSensor, withSensor } from '../job/ina.js';
 import { MODELS, buildRain } from '../job/rain.js';
 import { changeText, forecastDays, peakAhead, plainLength, weekChange, weekSentence } from '../site/lib/trend.js';
+import { OUTLOOK, outlookAt } from '../site/lib/outlook.js';
 import { chart, chartHour } from '../site/lib/chart.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -207,4 +208,12 @@ test('the towns upstream are told in one sentence, without those that have no ea
   assert.equal(say(0, 0, 0), 'no cambió en las 3 ciudades de arriba.');
   assert.match(weekSentence([null, null]), /no hay datos/);
   assert.deepEqual([plainLength(-0.2), plainLength(1.2)], ['20 cm', '1,20 m']);
+});
+
+test('what INA expects further ahead is shown until its day and not after', () => {
+  const outlook = { text: 'x', until: '2027-01-18T00:00:00-03:00' };
+  assert.equal(outlookAt(at('2027-01-18T02:59:59Z'), outlook), outlook);
+  assert.equal(outlookAt(at('2027-01-18T03:00:00Z'), outlook), null);
+  assert.equal(outlookAt(now, null), null);
+  if (OUTLOOK) assert.ok(Number.isFinite(Date.parse(OUTLOOK.until)) && OUTLOOK.href.startsWith('https://alerta.ina.gob.ar/'));
 });
