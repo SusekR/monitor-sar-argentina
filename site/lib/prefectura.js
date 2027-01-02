@@ -21,6 +21,7 @@ const worse = (a, b) => STATUSES.indexOf(a) < STATUSES.indexOf(b);
 // `levelsFrom`, `prefectura` (null where it has no scale) and `ina`, each with its own levels
 // and reading and the status its levels give the height shown; `sameLevels`; `differs`, when
 // those two statuses are not the same; and `otherScale`, when INA's height had to be left out.
+// A Station INA does not list (`prefecturaOnly`) has no levels of INA's to differ from.
 // `prefectura.unreadSince` is when its table was last read, if it could not be read this time.
 export function joinSources(station, comparison) {
   const scale = comparison?.scales?.[station.id] ?? comparison?.differing?.[station.id];
@@ -32,7 +33,7 @@ export function joinSources(station, comparison) {
   };
   if (!scale) {
     const status = levelStatus(ina);
-    return { ...station, reading: ina.reading, levelsFrom: 'INA', status, ina: { ...ina, status }, prefectura: null, sameLevels: true, differs: false, otherScale: false };
+    return { ...station, reading: ina.reading, levelsFrom: station.prefecturaOnly ? 'Prefectura' : 'INA', status, ina: { ...ina, status }, prefectura: null, sameLevels: true, differs: false, otherScale: false };
   }
 
   const { alertLevel = null, evacuationLevel = null, height = null, observedAt = null } = scale;
@@ -49,7 +50,7 @@ export function joinSources(station, comparison) {
   prefectura.status = levelStatus({ ...prefectura, reading });
   ina.status = levelStatus({ ...ina, reading });
   const differs = ina.status !== prefectura.status && ina.status !== 'no-data' && prefectura.status !== 'no-data';
-  const byIna = !has(prefectura) || (differs && worse(ina.status, prefectura.status) && !FOCUS_IDS.includes(station.id));
+  const byIna = (!has(prefectura) && !station.prefecturaOnly) || (differs && worse(ina.status, prefectura.status) && !FOCUS_IDS.includes(station.id));
   const shown = byIna ? ina : prefectura;
   const late = otherScale || (reading?.source === 'Prefectura' && usable && Date.parse(reading.observedAt) - Date.parse(usable.observedAt) > CHANGES_LAST);
 
@@ -63,7 +64,7 @@ export function joinSources(station, comparison) {
     ...(late ? { peak24h: null, change24h: null, change7d: null } : {}),
     ina,
     prefectura,
-    sameLevels: alertLevel === inaAlert && evacuationLevel === inaEvacuation,
+    sameLevels: Boolean(station.prefecturaOnly) || (alertLevel === inaAlert && evacuationLevel === inaEvacuation),
     differs,
     otherScale,
   };
