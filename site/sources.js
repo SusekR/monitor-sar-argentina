@@ -173,7 +173,7 @@ const causesItem = () =>
     `
     <p>El estudio de 2017 nombra dos causas principales de inundación en el Delta: las crecidas del Paraná y las sudestadas en el Río de la Plata.
     El de 2015 calcula con un modelo que el efecto de una sudestada llega a Zárate y sigue más allá, Paraná adentro.</p>
-    <p><b>Límite:</b> no encontramos publicado cuánto tarda una crecida en llegar a Zárate, así que la página no pone fechas de llegada.</p>
+    <p><b>Límite:</b> no encontramos publicado cuánto tarda una crecida en llegar a Zárate, así que la página no calcula fechas de llegada. Si muestra una, es del INA y dice de qué informe sale.</p>
     ${verify([LINKS.study2017, 'estudio de 2017'], [LINKS.study2015, 'estudio de 2015'])}`,
   );
 
